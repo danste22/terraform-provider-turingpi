@@ -143,7 +143,7 @@ func resourceFlashCreate(ctx context.Context, d *schema.ResourceData, meta inter
 // reports Done before the eMMC write completes, so prefer the URL-based flash.
 func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNode int, firmwarePath string) error {
 	// Open the firmware file
-	file, err := os.Open(firmwarePath)
+	file, err := os.Open(firmwarePath) // #nosec G304 -- operator-supplied firmware path
 	if err != nil {
 		return fmt.Errorf("failed to open firmware file: %w", err)
 	}
@@ -155,7 +155,9 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 	}
 	fileSize := fileInfo.Size()
 
-	fmt.Printf("Flashing node %d with firmware %s (%d bytes)\n", node, firmwarePath, fileSize)
+	tflog.Info(ctx, "flashing node from file", map[string]interface{}{
+		"node": node, "firmware": firmwarePath, "bytes": fileSize,
+	})
 
 	// Step 1: Power off the node before flashing
 	if err := setNodePower(endpoint, token, node, false); err != nil {
@@ -180,7 +182,7 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("flash initiation failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
@@ -204,20 +206,20 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 		handleStr = fmt.Sprintf("%v", h)
 	}
 
-	fmt.Printf("Got upload handle: %s\n", handleStr)
+	tflog.Info(ctx, "got flash upload handle", map[string]interface{}{"handle": handleStr})
 
 	// Step 3: Upload the firmware file as a raw streaming POST.
-	fmt.Printf("Uploading firmware to BMC (%d bytes)...\n", fileSize)
+	tflog.Info(ctx, "uploading firmware to BMC", map[string]interface{}{"bytes": fileSize})
 	if err := uploadFlashStream(ctx, endpoint, token, handleStr, file, fileSize); err != nil {
 		return err
 	}
 
-	fmt.Printf("Upload complete, waiting for flash to finish...\n")
+	tflog.Info(ctx, "upload complete, waiting for flash to finish")
 
 	if err := pollFlashUntilDone(ctx, endpoint, token, 25*time.Minute); err != nil {
 		return err
 	}
-	fmt.Printf("Flash completed successfully\n")
+	tflog.Info(ctx, "flash completed successfully", map[string]interface{}{"node": node})
 	return nil
 }
 
@@ -237,7 +239,9 @@ func resourceFlashFromURL(ctx context.Context, d *schema.ResourceData, config *P
 // is 1-indexed (power API); apiNode is the 0-indexed value the flash API
 // expects. Shared by turingpi_flash and turingpi_node.
 func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode int, firmwareURL string) error {
-	fmt.Printf("Flashing node %d from URL %s\n", node, firmwareURL)
+	tflog.Info(ctx, "flashing node from URL", map[string]interface{}{
+		"node": node, "url": firmwareURL,
+	})
 
 	// Power off the node before flashing.
 	if err := setNodePower(endpoint, token, node, false); err != nil {
@@ -261,17 +265,17 @@ func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("URL-flash initiation failed with status %d: %s", resp.StatusCode, string(body))
 	}
 	// Body is informational ("ok") — don't depend on it.
 
-	fmt.Printf("BMC is pulling firmware from %s, waiting for flash to finish...\n", firmwareURL)
+	tflog.Info(ctx, "BMC is pulling firmware", map[string]interface{}{"url": firmwareURL})
 
 	if err := pollFlashUntilDone(ctx, endpoint, token, 25*time.Minute); err != nil {
 		return err
 	}
-	fmt.Printf("Flash completed successfully\n")
+	tflog.Info(ctx, "flash completed successfully", map[string]interface{}{"node": node})
 	return nil
 }
 
@@ -299,7 +303,7 @@ func pollFlashUntilDone(ctx context.Context, endpoint, token string, timeout tim
 		case <-ticker.C:
 			status, err := getFlashStatus(ctx, endpoint, token)
 			if err != nil {
-				fmt.Printf("Warning: failed to get flash status: %v\n", err)
+				tflog.Warn(ctx, "failed to get flash status", map[string]interface{}{"error": err.Error()})
 				continue
 			}
 
@@ -313,15 +317,19 @@ func pollFlashUntilDone(ctx context.Context, endpoint, token string, timeout tim
 
 			if status.Flashing != nil && status.Flashing.TotalBytes > 0 {
 				pct := float64(status.Flashing.BytesWritten) / float64(status.Flashing.TotalBytes) * 100
-				fmt.Printf("Flashing: %.1f%% (%d/%d bytes)\n", pct, status.Flashing.BytesWritten, status.Flashing.TotalBytes)
+				tflog.Info(ctx, "flashing", map[string]interface{}{
+					"percent": pct, "written": status.Flashing.BytesWritten, "total": status.Flashing.TotalBytes,
+				})
 			}
 
 			if inProgress, bytesWritten, totalBytes := status.isTransferring(); inProgress {
 				if totalBytes > 0 {
 					pct := float64(bytesWritten) / float64(totalBytes) * 100
-					fmt.Printf("Transferring: %.1f%% (%d/%d bytes)\n", pct, bytesWritten, totalBytes)
+					tflog.Info(ctx, "transferring", map[string]interface{}{
+						"percent": pct, "written": bytesWritten, "total": totalBytes,
+					})
 				} else {
-					fmt.Printf("Transferring...\n")
+					tflog.Info(ctx, "transferring")
 				}
 			}
 		}
@@ -380,7 +388,7 @@ func uploadFlashStream(ctx context.Context, endpoint, token, handle string, file
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody := []byte(responseBody(resp))
 		return fmt.Errorf("firmware upload failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
 
@@ -403,7 +411,7 @@ func getFlashStatus(ctx context.Context, endpoint, token string) (*flashStatusRe
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return nil, fmt.Errorf("flash status request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -425,10 +433,10 @@ func resourceFlashRead(_ context.Context, d *schema.ResourceData, meta interface
 	return nil
 }
 
-func resourceFlashDelete(_ context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceFlashDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// Flash cannot be "undone" - we just remove from state
 	// The node retains its flashed firmware
-	fmt.Printf("Removing flash resource from state (firmware remains on node)\n")
+	tflog.Info(ctx, "removing flash resource from state; firmware remains on node")
 	d.SetId("")
 	return nil
 }

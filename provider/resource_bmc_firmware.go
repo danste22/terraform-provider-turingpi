@@ -187,7 +187,7 @@ func initBMCLocalFirmwareUpgrade(endpoint, token, filePath string) (string, erro
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return "", fmt.Errorf("firmware upgrade init returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -208,7 +208,7 @@ func initBMCLocalFirmwareUpgrade(endpoint, token, filePath string) (string, erro
 // uploadAndInitFirmwareUpgrade uploads a firmware file and initiates the upgrade
 func uploadAndInitFirmwareUpgrade(endpoint, token, filePath string) (string, error) {
 	// Open and get file size
-	file, err := os.Open(filePath)
+	file, err := os.Open(filePath) // #nosec G304 -- operator-supplied firmware path
 	if err != nil {
 		return "", fmt.Errorf("failed to open firmware file: %w", err)
 	}
@@ -237,7 +237,7 @@ func uploadAndInitFirmwareUpgrade(endpoint, token, filePath string) (string, err
 	defer func() { _ = initResp.Body.Close() }()
 
 	if initResp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(initResp.Body)
+		body := []byte(responseBody(initResp))
 		return "", fmt.Errorf("firmware upload init returned status %d: %s%s", initResp.StatusCode, body, authHint(initResp.StatusCode))
 	}
 
@@ -307,7 +307,7 @@ func uploadFirmwareData(endpoint, token, handle string, file *os.File, filePath 
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody := []byte(responseBody(resp))
 		return fmt.Errorf("firmware upload returned status %d: %s%s", resp.StatusCode, respBody, authHint(resp.StatusCode))
 	}
 
@@ -380,7 +380,7 @@ func getFlashProgress(endpoint, token string) (*flashProgressResponse, error) {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return nil, fmt.Errorf("firmware upgrade progress request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

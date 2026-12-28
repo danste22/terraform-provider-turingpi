@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -184,7 +183,7 @@ func setNodePower(endpoint, token string, node int, powerOn bool) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("power request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -210,7 +209,7 @@ func resetNode(endpoint, token string, node int) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("reset request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

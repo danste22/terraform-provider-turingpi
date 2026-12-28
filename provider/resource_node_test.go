@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -501,10 +502,10 @@ func TestResourceNodeDelete_DifferentNodes(t *testing.T) {
 	nodes := []int{1, 2, 3, 4}
 
 	for _, node := range nodes {
-		t.Run("node_"+string(rune('0'+node)), func(t *testing.T) {
+		t.Run("node_"+strconv.Itoa(node), func(t *testing.T) {
 			d := r.TestResourceData()
 			_ = d.Set("node", node)
-			d.SetId("node-" + string(rune('0'+node)))
+			d.SetId("node-" + strconv.Itoa(node))
 
 			diags := resourceNodeDelete(context.Background(), d, config)
 			if diags.HasError() {

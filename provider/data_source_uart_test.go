@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -101,7 +102,7 @@ func TestReadUART(t *testing.T) {
 				}
 				// Check node parameter (0-indexed)
 				expectedNode := tt.node - 1
-				if !strings.Contains(r.URL.String(), "node="+string(rune('0'+expectedNode))) {
+				if !strings.Contains(r.URL.String(), "node="+strconv.Itoa(expectedNode)) {
 					t.Errorf("expected node=%d in URL: %s", expectedNode, r.URL.String())
 				}
 				if !strings.Contains(r.URL.String(), "encoding="+tt.encoding) {

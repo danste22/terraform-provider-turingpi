@@ -7,9 +7,17 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
-// Note: Uses HTTPClient from provider.go for TLS configuration
+func responseBody(resp *http.Response) string {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Sprintf("<unreadable body: %v>", err)
+	}
+	return string(body)
+}
 
 // authHint returns a short suffix pointing at a stale session token when the
 // BMC responds 401, and an empty string otherwise. The provider does not
@@ -48,24 +56,27 @@ func checkBootStatus(ctx context.Context, endpoint string, node int, timeout int
 
 		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 		if err != nil {
-			return false, fmt.Errorf("failed to create UART request: %v", err)
+			return false, fmt.Errorf("failed to create UART request: %w", err)
 		}
 
 		req.Header.Set("Authorization", "Bearer "+token)
 		resp, err := HTTPClient.Do(req)
 		if err != nil {
-			return false, fmt.Errorf("UART request failed: %v", err)
+			return false, fmt.Errorf("UART request failed: %w", err)
 		}
 
 		defer func() { _ = resp.Body.Close() }()
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return false, fmt.Errorf("failed to read UART response: %v", err)
+			return false, fmt.Errorf("failed to read UART response: %w", err)
 		}
 
 		// Check for configured boot pattern in UART output
 		if strings.Contains(string(body), pattern) {
-			fmt.Printf("Node %d booted successfully: pattern %q detected.\n", node, pattern)
+			tflog.Info(ctx, "node booted successfully", map[string]interface{}{
+				"node":    node,
+				"pattern": pattern,
+			})
 			return true, nil
 		}
 

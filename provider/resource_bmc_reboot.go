@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -127,7 +126,7 @@ func rebootBMC(endpoint, token string) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("BMC reboot request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

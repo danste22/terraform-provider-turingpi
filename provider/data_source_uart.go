@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -94,7 +93,7 @@ func readUART(endpoint, token string, node int, encoding string) (string, error)
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return "", fmt.Errorf("UART read for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

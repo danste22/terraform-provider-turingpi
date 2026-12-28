@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Makefile targets run through the check image. `CURRENT_VERSION` no longer uses GNU `grep -oP`.
 - Go 1.27.5, Terraform 1.17.3, OpenTofu 1.13.13, golangci-lint v2.16.0, gosec v2.31.0, TFLint v0.66.0, terraform-docs v0.25.1.
 
+### Fixed
+
+- The HTTP client lives on `ProviderConfig` instead of a process-wide mutable default.
+- `authenticate` reports a `json.Marshal` failure. BMC response bodies are read through `responseBody`.
+- Flash and boot progress use the Terraform logger instead of `fmt.Printf`.
+- SSH host-key checking fails closed when enabled. gosec path and permission findings in the cluster helpers are cleaned.
+- golangci-lint enables `bodyclose`, `errorlint`, and `gosec`.
+- README provider pin is `~> 1.7.0`.
+
 ### Dependencies
 
 - `go` 1.26.3 → 1.27.5

@@ -360,11 +360,11 @@ func TestUploadFirmwareData(t *testing.T) {
 	// Create a temporary test file
 	tmpDir := t.TempDir()
 	tmpFile := filepath.Join(tmpDir, "test-firmware.bin")
-	if err := os.WriteFile(tmpFile, []byte("test firmware content"), 0644); err != nil {
+	if err := os.WriteFile(tmpFile, []byte("test firmware content"), 0600); err != nil {
 		t.Fatalf("failed to create test file: %v", err)
 	}
 
-	file, err := os.Open(tmpFile)
+	file, err := os.Open(tmpFile) // #nosec G304 -- test temp file
 	if err != nil {
 		t.Fatalf("failed to open test file: %v", err)
 	}

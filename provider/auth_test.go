@@ -45,7 +45,7 @@ func TestAuthenticate_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	token, err := authenticate(server.URL, "testuser", "testpass")
+	token, err := authenticate(server.Client(), server.URL, "testuser", "testpass")
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
@@ -61,7 +61,7 @@ func TestAuthenticate_InvalidCredentials(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := authenticate(server.URL, "baduser", "badpass")
+	_, err := authenticate(server.Client(), server.URL, "baduser", "badpass")
 	if err == nil {
 		t.Fatal("expected error for invalid credentials, got nil")
 	}
@@ -78,7 +78,7 @@ func TestAuthenticate_Forbidden(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := authenticate(server.URL, "user", "pass")
+	_, err := authenticate(server.Client(), server.URL, "user", "pass")
 	if err == nil {
 		t.Fatal("expected error for forbidden response, got nil")
 	}
@@ -95,7 +95,7 @@ func TestAuthenticate_ServerError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := authenticate(server.URL, "user", "pass")
+	_, err := authenticate(server.Client(), server.URL, "user", "pass")
 	if err == nil {
 		t.Fatal("expected error for server error, got nil")
 	}
@@ -108,7 +108,7 @@ func TestAuthenticate_ServerError(t *testing.T) {
 
 func TestAuthenticate_ConnectionError(t *testing.T) {
 	// Use an invalid URL to simulate connection error
-	_, err := authenticate("http://localhost:99999", "user", "pass")
+	_, err := authenticate(HTTPClient, "http://localhost:99999", "user", "pass")
 	if err == nil {
 		t.Fatal("expected connection error, got nil")
 	}
@@ -121,7 +121,7 @@ func TestAuthenticate_EmptyToken(t *testing.T) {
 	}))
 	defer server.Close()
 
-	token, err := authenticate(server.URL, "user", "pass")
+	token, err := authenticate(server.Client(), server.URL, "user", "pass")
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
@@ -155,7 +155,7 @@ func TestAuthenticate_EndpointURLConstruction(t *testing.T) {
 			}))
 			defer server.Close()
 
-			_, _ = authenticate(server.URL, "user", "pass")
+			_, _ = authenticate(server.Client(), server.URL, "user", "pass")
 
 			if capturedPath != tt.wantPath {
 				t.Errorf("expected path %s, got %s", tt.wantPath, capturedPath)

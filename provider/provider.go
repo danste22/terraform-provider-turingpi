@@ -11,13 +11,26 @@ import (
 
 const defaultEndpoint = "https://turingpi.local"
 
-// HTTPClient is the shared HTTP client for all API requests
+// HTTPClient is the default client used when ProviderConfig has none, which
+// is the case in unit tests that swap this variable for an httptest client.
 var HTTPClient = &http.Client{Transport: newRetryTransport(http.DefaultTransport)}
 
 // ProviderConfig holds the configuration for the provider
 type ProviderConfig struct {
-	Token    string
-	Endpoint string
+	Token      string
+	Endpoint   string
+	HTTPClient *http.Client
+}
+
+func newHTTPClient(insecure bool) *http.Client {
+	transport := http.DefaultTransport
+	if insecure {
+		transport = &http.Transport{
+			// #nosec G402 -- operator opt-in for BMC self-signed certificates
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // G402: operator opt-in
+		}
+	}
+	return &http.Client{Transport: newRetryTransport(transport)}
 }
 
 func Provider() *schema.Provider {
@@ -83,22 +96,17 @@ func configureProvider(_ context.Context, d *schema.ResourceData) (interface{}, 
 	endpoint := d.Get("endpoint").(string)
 	insecure := d.Get("insecure").(bool)
 
-	// Configure HTTP client with TLS settings
-	if insecure {
-		HTTPClient = &http.Client{
-			Transport: newRetryTransport(&http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-			}),
-		}
-	}
+	client := newHTTPClient(insecure)
+	HTTPClient = client
 
-	token, err := authenticate(endpoint, username, password)
+	token, err := authenticate(client, endpoint, username, password)
 	if err != nil {
 		return nil, diag.FromErr(err)
 	}
 
 	return &ProviderConfig{
-		Token:    token,
-		Endpoint: endpoint,
+		Token:      token,
+		Endpoint:   endpoint,
+		HTTPClient: client,
 	}, nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -328,7 +329,7 @@ func TestSetUSBMode_DifferentNodes(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		t.Run(string(rune('0'+tt.inputNode)), func(t *testing.T) {
+		t.Run(strconv.Itoa(tt.inputNode), func(t *testing.T) {
 			var capturedURL string
 
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

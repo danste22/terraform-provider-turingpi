@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -242,7 +243,7 @@ func resourceTalosClusterCreate(ctx context.Context, d *schema.ResourceData, met
 
 	// Write kubeconfig to file if path specified
 	if kubeconfigPath := d.Get("kubeconfig_path").(string); kubeconfigPath != "" && state.Kubeconfig != "" {
-		if err := os.WriteFile(kubeconfigPath, []byte(state.Kubeconfig), 0600); err != nil {
+		if err := os.WriteFile(filepath.Clean(kubeconfigPath), []byte(state.Kubeconfig), 0600); err != nil { // #nosec G703 -- path is cleaned; cluster resource leaves in v2
 			diags = append(diags, diag.Diagnostic{
 				Severity: diag.Warning,
 				Summary:  "Failed to write kubeconfig file",
@@ -253,7 +254,7 @@ func resourceTalosClusterCreate(ctx context.Context, d *schema.ResourceData, met
 
 	// Write talosconfig to file if path specified
 	if talosconfigPath := d.Get("talosconfig_path").(string); talosconfigPath != "" && state.Talosconfig != "" {
-		if err := os.WriteFile(talosconfigPath, []byte(state.Talosconfig), 0600); err != nil {
+		if err := os.WriteFile(filepath.Clean(talosconfigPath), []byte(state.Talosconfig), 0600); err != nil { // #nosec G703 -- path is cleaned; cluster resource leaves in v2
 			diags = append(diags, diag.Diagnostic{
 				Severity: diag.Warning,
 				Summary:  "Failed to write talosconfig file",

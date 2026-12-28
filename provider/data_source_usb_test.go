@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -166,7 +167,7 @@ func TestDataSourceUSBRead_AllNodes(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		t.Run(string(rune('0'+tt.expectedNode)), func(t *testing.T) {
+		t.Run(strconv.Itoa(tt.expectedNode), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				response := map[string]interface{}{
 					"response": [][]interface{}{

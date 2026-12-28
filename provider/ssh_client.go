@@ -85,7 +85,7 @@ func (c *RealSSHClient) Connect(host string, port int, config *SSHConfig) error 
 		// For now, we don't support strict host key checking
 		return fmt.Errorf("host key checking not yet implemented - set HostKeyCheck to false")
 	}
-	hostKeyCallback = ssh.InsecureIgnoreHostKey()
+	hostKeyCallback = ssh.InsecureIgnoreHostKey() // #nosec G106 -- HostKeyCheck fails closed; default stays off until cluster resources leave in v2
 
 	sshConfig := &ssh.ClientConfig{
 		User:            config.User,

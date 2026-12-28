@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -112,7 +111,7 @@ func enableUSBBoot(endpoint, token string, node int) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("USB boot enable request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -136,7 +135,7 @@ func clearUSBBoot(endpoint, token string, node int) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("USB boot clear request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

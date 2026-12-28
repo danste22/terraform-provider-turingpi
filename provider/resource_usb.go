@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -199,7 +198,7 @@ func setUSBMode(endpoint, token string, node, mode int) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("USB mode request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -223,7 +222,7 @@ func getUSBStatus(endpoint, token string) (*usbStatusResponse, error) {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return nil, fmt.Errorf("USB status request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

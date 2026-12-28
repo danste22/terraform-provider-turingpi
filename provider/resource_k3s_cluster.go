@@ -575,7 +575,7 @@ func resourceK3sClusterImport(ctx context.Context, d *schema.ResourceData, meta 
 	sshKeyPath := idParts[3]
 
 	// Read SSH key
-	sshKey, err := os.ReadFile(sshKeyPath)
+	sshKey, err := os.ReadFile(sshKeyPath) // #nosec G304 -- operator-supplied SSH key path
 	if err != nil {
 		return nil, fmt.Errorf("failed to read SSH key from %s: %w", sshKeyPath, err)
 	}
@@ -759,7 +759,7 @@ func deployMetalLB(ctx context.Context, kubeconfigPath, ipRange string) error {
 
 // waitForMetalLBReady waits for MetalLB CRDs and pods to be ready
 func waitForMetalLBReady(ctx context.Context, kubeconfigPath string) error {
-	kubeconfig, err := os.ReadFile(kubeconfigPath)
+	kubeconfig, err := os.ReadFile(kubeconfigPath) // #nosec G304 -- operator-supplied kubeconfig path
 	if err != nil {
 		return fmt.Errorf("failed to read kubeconfig: %w", err)
 	}
@@ -795,7 +795,7 @@ func waitForMetalLBReady(ctx context.Context, kubeconfigPath string) error {
 
 // applyMetalLBConfig creates the IPAddressPool and L2Advertisement resources
 func applyMetalLBConfig(ctx context.Context, kubeconfigPath, ipRange string) error {
-	kubeconfig, err := os.ReadFile(kubeconfigPath)
+	kubeconfig, err := os.ReadFile(kubeconfigPath) // #nosec G304 -- operator-supplied kubeconfig path
 	if err != nil {
 		return fmt.Errorf("failed to read kubeconfig: %w", err)
 	}

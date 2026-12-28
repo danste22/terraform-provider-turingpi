@@ -8,8 +8,16 @@ run:
 
 linters:
   default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
   disable:
     - depguard  # Not needed for this project
+  settings:
+    gosec:
+      excludes:
+        - G404 # math/rand is unused; keep default otherwise
 
 formatters:
   enable:

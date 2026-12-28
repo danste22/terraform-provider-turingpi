@@ -145,10 +145,13 @@ func applyNode(ctx context.Context, d *schema.ResourceData, config *ProviderConf
 
 	// Step 3: Boot check.
 	if bootCheck {
-		fmt.Printf("Checking boot status for node %d (pattern: %q)...\n", node, bootCheckPattern)
+		tflog.Info(ctx, "checking boot status", map[string]interface{}{
+			"node":    node,
+			"pattern": bootCheckPattern,
+		})
 		success, err := checkBootStatus(ctx, config.Endpoint, node, timeout, config.Token, bootCheckPattern)
 		if err != nil {
-			return diag.FromErr(fmt.Errorf("boot status check failed for node %d: %v", node, err))
+			return diag.FromErr(fmt.Errorf("boot status check failed for node %d: %w", node, err))
 		}
 		if !success {
 			return diag.Errorf("node %d did not boot successfully", node)
@@ -168,7 +171,7 @@ func resourceNodeStatus(_ context.Context, d *schema.ResourceData, meta interfac
 	}
 
 	if err := d.Set("power_state", currentPower); err != nil {
-		return diag.FromErr(fmt.Errorf("failed to set power_state: %v", err))
+		return diag.FromErr(fmt.Errorf("failed to set power_state: %w", err))
 	}
 	return nil
 }

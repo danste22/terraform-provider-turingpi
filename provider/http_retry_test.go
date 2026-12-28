@@ -66,7 +66,10 @@ func TestRetryTransport_RetriesOnConnectionError(t *testing.T) {
 		Timeout:   10 * time.Second,
 	}
 	start := time.Now()
-	_, err := client.Get("http://localhost:99999/api/bmc?opt=get&type=about")
+	resp, err := client.Get("http://localhost:99999/api/bmc?opt=get&type=about")
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
 	elapsed := time.Since(start)
 
 	if err == nil {

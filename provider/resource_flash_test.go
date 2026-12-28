@@ -179,7 +179,7 @@ func writeTempFirmware(t *testing.T, payload []byte) (*os.File, int64) {
 	if err := os.WriteFile(path, payload, 0o600); err != nil {
 		t.Fatalf("write temp firmware: %v", err)
 	}
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- test temp file
 	if err != nil {
 		t.Fatalf("open temp firmware: %v", err)
 	}

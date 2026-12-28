@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -264,7 +265,7 @@ func (p *TalosProvisioner) GetKubeconfig(talosconfig, nodeIP, outputPath string)
 
 // ReadTalosconfig reads the talosconfig file content
 func (p *TalosProvisioner) ReadTalosconfig(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- operator-supplied talosconfig path
 	if err != nil {
 		return "", fmt.Errorf("failed to read talosconfig: %w", err)
 	}
@@ -273,7 +274,7 @@ func (p *TalosProvisioner) ReadTalosconfig(path string) (string, error) {
 
 // ReadSecrets reads the secrets file content
 func (p *TalosProvisioner) ReadSecrets(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- operator-supplied secrets path
 	if err != nil {
 		return "", fmt.Errorf("failed to read secrets: %w", err)
 	}
@@ -503,7 +504,7 @@ func (p *TalosProvisioner) ProvisionCluster(ctx context.Context, cfg TalosCluste
 			return nil, err
 		}
 
-		kubeconfigContent, err := os.ReadFile(kubeconfigPath)
+		kubeconfigContent, err := os.ReadFile(kubeconfigPath) // #nosec G304 -- path written by this provisioner
 		if err != nil {
 			return nil, fmt.Errorf("failed to read kubeconfig: %w", err)
 		}
@@ -539,7 +540,7 @@ func (p *TalosProvisioner) DestroyCluster(talosconfig string, controlPlaneIPs, w
 	for _, ip := range workerIPs {
 		if err := p.Reset(talosconfigPath, ip, false); err != nil {
 			// Log but continue - node might already be reset
-			fmt.Printf("Warning: failed to reset worker %s: %v\n", ip, err)
+			log.Printf("Warning: failed to reset worker %s: %v", ip, err)
 		}
 	}
 
@@ -547,7 +548,7 @@ func (p *TalosProvisioner) DestroyCluster(talosconfig string, controlPlaneIPs, w
 	for _, ip := range controlPlaneIPs {
 		if err := p.Reset(talosconfigPath, ip, false); err != nil {
 			// Log but continue
-			fmt.Printf("Warning: failed to reset control plane %s: %v\n", ip, err)
+			log.Printf("Warning: failed to reset control plane %s: %v", ip, err)
 		}
 	}
 

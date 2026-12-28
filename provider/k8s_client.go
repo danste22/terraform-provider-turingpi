@@ -22,7 +22,7 @@ func NewK8sClient(kubeconfig []byte) (*K8sClient, error) {
 		return nil, fmt.Errorf("failed to create temp kubeconfig file: %w", err)
 	}
 
-	if err := os.WriteFile(tmpFile.Name(), kubeconfig, 0600); err != nil {
+	if err := os.WriteFile(tmpFile.Name(), kubeconfig, 0600); err != nil { // #nosec G703 -- path comes from os.CreateTemp
 		_ = os.Remove(tmpFile.Name())
 		return nil, fmt.Errorf("failed to write kubeconfig: %w", err)
 	}
@@ -44,7 +44,7 @@ func (c *K8sClient) Close() error {
 // RunKubectl executes a kubectl command and returns the output
 func (c *K8sClient) RunKubectl(args ...string) (string, error) {
 	cmdArgs := append([]string{"--kubeconfig", c.kubeconfigPath}, args...)
-	cmd := exec.Command("kubectl", cmdArgs...)
+	cmd := exec.Command("kubectl", cmdArgs...) // #nosec G204 -- kubectl args are provider-built
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

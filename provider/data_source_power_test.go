@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -115,7 +116,7 @@ func TestDataSourcePowerRead_AllNodesOn(t *testing.T) {
 
 	// Verify all nodes are on
 	for i := 1; i <= 4; i++ {
-		field := "node" + string(rune('0'+i))
+		field := "node" + strconv.Itoa(i)
 		if !rd.Get(field).(bool) {
 			t.Errorf("expected %s to be true", field)
 		}
@@ -160,7 +161,7 @@ func TestDataSourcePowerRead_AllNodesOff(t *testing.T) {
 
 	// Verify all nodes are off
 	for i := 1; i <= 4; i++ {
-		field := "node" + string(rune('0'+i))
+		field := "node" + strconv.Itoa(i)
 		if rd.Get(field).(bool) {
 			t.Errorf("expected %s to be false", field)
 		}
@@ -345,7 +346,7 @@ func TestDataSourcePowerRead_AuthHeader(t *testing.T) {
 	rd := d.TestResourceData()
 
 	config := &ProviderConfig{
-		Token:    "my-auth-token",
+		Token:    "my-auth-token", // #nosec G101 -- fixture token, not a credential
 		Endpoint: server.URL,
 	}
 

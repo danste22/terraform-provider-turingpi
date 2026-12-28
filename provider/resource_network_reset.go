@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -97,7 +96,7 @@ func resetNetwork(endpoint, token string) error {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return fmt.Errorf("network switch reset request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -198,7 +197,7 @@ func fetchBMCAbout(endpoint, token string) (*bmcAboutResponse, error) {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return nil, fmt.Errorf("BMC \"about\" request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -226,7 +225,7 @@ func fetchBMCInfo(endpoint, token string) (*bmcInfoResponse, error) {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return nil, fmt.Errorf("BMC info request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 
@@ -254,7 +253,7 @@ func fetchBMCPower(endpoint, token string) (*bmcPowerResponse, error) {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body := []byte(responseBody(resp))
 		return nil, fmt.Errorf("BMC power status request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
 	}
 

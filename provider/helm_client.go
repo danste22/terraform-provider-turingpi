@@ -45,7 +45,7 @@ type RealHelmClient struct {
 
 // NewHelmClient creates a new Helm client from a kubeconfig file path
 func NewHelmClient(kubeconfigPath, namespace string) (HelmClient, error) {
-	kubeconfig, err := os.ReadFile(kubeconfigPath)
+	kubeconfig, err := os.ReadFile(kubeconfigPath) // #nosec G304 -- operator-supplied kubeconfig path
 	if err != nil {
 		return nil, fmt.Errorf("failed to read kubeconfig: %w", err)
 	}

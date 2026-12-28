@@ -2,12 +2,14 @@
 page_title: "turingpi_network_address Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `network_address` from the BMC path-form API.
+  Board address from the BMC.
 ---
 
 # turingpi_network_address (Data Source)
 
-Reads `network_address` from bmcd hive 2.59.0.
+Reads the running, configured, and live board address from `GET /api/bmc/network/address`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "network_address" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

@@ -7,20 +7,31 @@ description: |-
 
 # turingpi_client_ca (Resource)
 
-Sets the CA whose client certificates name an operator.
+Sets the CA whose client certificates name an operator. Destroy removes the client CA.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_client_ca" "this" {
-  # pem
+resource "turingpi_client_ca" "board" {
+  pem = file("${path.module}/client-ca.pem")
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `pem`.
+- `pem` - (Required, String, Sensitive) One or more certificates, PEM.
+- `identity_header` - (Optional, String) Header an identity is read from.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `client-ca`.
+- `document` - The access state as JSON. CA private material is not returned.
+
+## Import
+
+```shell
+terraform import turingpi_client_ca.board client-ca
+```
+

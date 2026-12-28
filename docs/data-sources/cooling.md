@@ -2,12 +2,14 @@
 page_title: "turingpi_cooling Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `cooling` from the BMC path-form API.
+  Cooling state from the BMC.
 ---
 
 # turingpi_cooling (Data Source)
 
-Reads `cooling` from bmcd hive 2.59.0.
+Reads cooling devices and setpoints from `GET /api/bmc/cooling`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "cooling" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

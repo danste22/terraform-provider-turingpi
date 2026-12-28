@@ -2,12 +2,14 @@
 page_title: "turingpi_storage Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `storage` from the BMC path-form API.
+  Settings storage state from the BMC.
 ---
 
 # turingpi_storage (Data Source)
 
-Reads `storage` from bmcd hive 2.59.0.
+Reads whether the board is keeping its settings from `GET /api/bmc/storage`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "storage" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

@@ -148,4 +148,4 @@ resource "turingpi_power" "node1_boot" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=node_to_msd&node={n}` | Reboot node into MSD mode |
+| `POST /api/bmc/node-to-msd` | Reboot node into MSD mode |

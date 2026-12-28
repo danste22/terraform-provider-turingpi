@@ -9,18 +9,28 @@ description: |-
 
 Applies an exported BMC configuration document.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_config" "this" {
-  # config
+resource "turingpi_config" "board" {
+  config = file("${path.module}/bmc-config.json")
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `config`.
+- `config` - (Required, String) The exported configuration document as JSON.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `config`.
+- `document` - The configuration currently on the board, as JSON.
+
+## Import
+
+```shell
+terraform import turingpi_config.board config
+```
+

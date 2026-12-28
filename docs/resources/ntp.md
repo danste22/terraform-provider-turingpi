@@ -7,20 +7,31 @@ description: |-
 
 # turingpi_ntp (Resource)
 
-Replaces the BMC time sources.
+Replaces the BMC time sources and reloads chrony.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_ntp" "this" {
-  # servers
+resource "turingpi_ntp" "board" {
+  servers = ["pool.ntp.org"]
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `servers`.
+- `servers` - (Required, List of String) Time sources in preference order. An empty list restores the image pool.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `ntp`.
+- `configurable` - `false` when this image cannot apply a saved server list.
+- `document` - The full NTP response as JSON.
+
+## Import
+
+```shell
+terraform import turingpi_ntp.board ntp
+```
+

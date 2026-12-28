@@ -7,20 +7,26 @@ description: |-
 
 # turingpi_sdcard_format (Resource)
 
-Formats the BMC SD card.
+Formats the BMC SD card. Create runs the action. Destroy is a no-op. Change `triggers` to format again.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_sdcard_format" "this" {
-  # triggers
-}
+resource "turingpi_sdcard_format" "board" {}
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `triggers`.
+- `triggers` - (Optional, Map of String) When changed, formats the card again.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `sdcard-format`.
+- `last_run` - Timestamp of the last successful run.
+
+## Import
+
+This resource is not importable. Create runs the action.
+

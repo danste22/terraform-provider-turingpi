@@ -7,20 +7,31 @@ description: |-
 
 # turingpi_hostname (Resource)
 
-Sets the BMC hostname.
+Sets the BMC hostname. The live name and the name after the next boot can differ until reboot.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_hostname" "this" {
-  # name
+resource "turingpi_hostname" "board" {
+  name = "turingpi"
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `name`.
+- `name` - (Required, String) One DNS label: letters, digits, hyphens; no dots.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `hostname`.
+- `hostname` - The live hostname.
+- `on_next_boot` - The hostname stored for the next boot.
+
+## Import
+
+```shell
+terraform import turingpi_hostname.board hostname
+```
+

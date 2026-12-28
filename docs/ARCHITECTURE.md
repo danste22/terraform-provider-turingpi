@@ -150,10 +150,13 @@ graph LR
         Token[(Bearer Token)]
     end
 
+    subgraph "provider/bmc_client.go"
+        BMCClient[BMCClient]
+        PathForm[Path-form /api/bmc]
+        Legacy[Legacy flash UART progress]
+    end
+
     subgraph "provider/helpers.go"
-        PowerOn[turnOnNode]
-        PowerOff[turnOffNode]
-        FlashFW[flashNode]
         CheckBoot[checkBootStatus]
         CheckPower[checkPowerStatus]
     end
@@ -161,6 +164,7 @@ graph LR
     subgraph "Resource Files"
         ResPower[resource_power.go]
         ResFlash[resource_flash.go]
+        ResBoard[hostname ntp cooling TLS ...]
         ResNode[resource_node.go]
     end
 
@@ -173,18 +177,16 @@ graph LR
 
     ProviderConfig --> ResPower
     ProviderConfig --> ResFlash
+    ProviderConfig --> ResBoard
     ProviderConfig --> ResNode
 
-    ResPower --> PowerOn
-    ResPower --> PowerOff
-    ResPower --> CheckPower
-
-    ResFlash --> FlashFW
-
-    ResNode --> PowerOn
-    ResNode --> PowerOff
-    ResNode --> FlashFW
+    ResPower --> BMCClient
+    ResFlash --> BMCClient
+    ResBoard --> BMCClient
+    BMCClient --> PathForm
+    BMCClient --> Legacy
     ResNode --> CheckBoot
+    ResPower --> CheckPower
 ```
 
 ---
@@ -312,7 +314,7 @@ sequenceDiagram
 
         opt boot_check enabled
             loop Until Pattern Found or Timeout
-                Provider->>BMC: GET /api/bmc?type=uart&node=N
+                Provider->>BMC: GET /api/bmc?opt=get&type=uart&node=N
                 BMC->>Node: Read UART
                 Node-->>BMC: UART Output
                 BMC-->>Provider: UART Response
@@ -406,17 +408,55 @@ v2 talks to bmcd hive 2.59.0 path form. Success is bare JSON or `204`. A refusal
 | `/api/bmc/hostname` | GET, POST | Read or set the board name | Bearer |
 | `/api/bmc/ntp` | GET, POST | Read or replace time sources | Bearer |
 | `/api/bmc/cooling` | GET, POST | Read or set a fan step | Bearer |
+| `/api/bmc/sdcard` | GET | SD card size and free space | Bearer |
+| `/api/bmc/sdcard/files` | GET | Files on the SD card | Bearer |
+| `/api/bmc/sdcard/format` | POST | Format the SD card | Bearer |
+| `/api/bmc/usb-boot` | POST | Enable USB boot | Bearer |
+| `/api/bmc/usb-boot/clear` | POST | Clear USB boot | Bearer |
+| `/api/bmc/node-to-msd` | POST | Reboot a node into mass-storage mode | Bearer |
+| `/api/bmc/usb/node1` | POST | Node 1 alternative USB port | Bearer |
+| `/api/bmc/network/reset` | POST | Reset the network switch | Bearer |
+| `/api/bmc/health` | GET | Board health | Bearer |
+| `/api/bmc/nodes` | GET | Node inventory | Bearer |
+| `/api/bmc/storage` | GET | Settings storage state | Bearer |
+| `/api/bmc/storage/repair` | POST | Repair the settings volume | Bearer |
+| `/api/bmc/access` | GET | Access state | Bearer |
+| `/api/bmc/access/password` | POST | Change a password | Bearer |
+| `/api/bmc/access/ssh-keys` | GET, POST, DELETE | Read or change SSH keys | Bearer |
+| `/api/bmc/access/client-ca` | PUT, DELETE | Set or remove the client CA | Bearer |
+| `/api/bmc/config` | GET, POST | Read or apply the configuration document | Bearer |
+| `/api/bmc/thermal` | GET | Temperatures and fan step | Bearer |
+| `/api/bmc/network` | GET | Interfaces and switch ports | Bearer |
+| `/api/bmc/firmware/sources` | GET, POST | Read or replace firmware sources | Bearer |
+| `/api/bmc/firmware/available` | GET | Catalogue candidates | Bearer |
+| `/api/bmc/firmware/check` | GET | Firmware update check | Bearer |
+| `/api/bmc/firmware/slots` | GET | Firmware slots | Bearer |
 | `/api/bmc/firmware/install` | POST | Stage a catalogue firmware version | Bearer |
+| `/api/bmc/firmware/unstage` | POST | Unstage a catalogue firmware version | Bearer |
+| `/api/bmc/tls/certificate` | GET, PUT, DELETE | Read, install, or remove the HTTPS certificate | Bearer |
+| `/api/bmc/tls/acme` | GET, PUT, DELETE | Read, set, or disable ACME | Bearer |
+| `/api/bmc/tls/acme/renew` | POST | Ask the CA for a certificate now | Bearer |
+| `/api/bmc/backup` | POST | Download a configuration backup | Bearer |
 | `/api/bmc/network/address` | GET, PUT | Read or apply the board address | Bearer |
+| `/api/bmc/network/address/confirm` | POST | Confirm a pending address change | Bearer |
+| `/api/bmc/network/address/revert` | POST | Revert a pending address change | Bearer |
+| `/api/bmc/network/address/limits` | GET | Address bounds | Bearer |
 | `/api/bmc/network/switch` | GET, PUT | Read or apply the switch layout | Bearer |
+| `/api/bmc/network/switch/confirm` | POST | Confirm a pending switch change | Bearer |
+| `/api/bmc/network/switch/revert` | POST | Revert a pending switch change | Bearer |
+| `/api/bmc/network/switch/presets` | GET | Switch presets | Bearer |
+| `/api/bmc/network/switch/metrics` | GET | Switch metrics | Bearer |
+| `/api/bmc/network/switch/macs` | GET | Learned MAC addresses | Bearer |
+| `/api/bmc/network/switch/qos` | GET, POST | Read or change switch QoS | Bearer |
 | `/api/bmc?opt=get&type=uart&node={id}` | GET | Read UART output (no path form) | Bearer |
 | `/api/bmc?opt=set&type=uart&node={id}` | POST | Write UART (no path form) | Bearer |
 | `/api/bmc?opt=set&type=flash` | POST | Initiate node flash (no path form) | Bearer |
 | `/api/bmc?opt=get&type=flash` | GET | Flash progress (no path form) | Bearer |
 | `/api/bmc?opt=set&type=firmware` | POST | Initiate local BMC firmware upload | Bearer |
 | `/api/bmc/upload/{handle}` | POST | Upload firmware or flash body | Bearer |
+| `/api/bmc/upload/{handle}/cancel` | POST | Cancel an upload | Bearer |
 
-The full hive 2.59.0 operation list is the provider surface. Syslog waits until it lands on hive.
+Syslog waits until it lands on hive. OpenAPI, the serial websocket, and `/metrics` are not Terraform objects.
 
 ---
 
@@ -462,7 +502,15 @@ terraform-provider-turingpi/
 │   ├── resource_power.go               # Node power control
 │   ├── resource_uart.go                # UART write
 │   ├── resource_usb.go                 # USB routing
-│   └── resource_usb_boot.go            # USB boot mode
+│   ├── resource_usb_boot.go            # USB boot mode
+│   ├── resource_hostname.go            # Hostname
+│   ├── resource_ntp.go                 # NTP
+│   ├── resource_cooling.go             # Cooling
+│   ├── resource_config.go              # Configuration apply
+│   ├── resource_access.go              # Password, SSH keys, client CA
+│   ├── resource_tls.go                 # Certificate and ACME
+│   ├── resource_actions.go             # Backup, repair, format, USB node 1
+│   └── resource_firmware.go            # Catalogue firmware
 ├── docs/
 │   ├── index.md                         # Registry documentation
 │   ├── data-sources/                    # Data source documentation

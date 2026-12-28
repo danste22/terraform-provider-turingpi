@@ -139,4 +139,4 @@ output "bmc_storage_report" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=get&type=sdcard` | Get SD card storage info |
+| `GET /api/bmc/sdcard` | Get SD card storage info |

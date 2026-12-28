@@ -153,4 +153,4 @@ output "inventory_record" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=get&type=about` | Get daemon version information |
+| `GET /api/bmc/about` | Get daemon version information |

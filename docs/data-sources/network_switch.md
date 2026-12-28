@@ -2,12 +2,14 @@
 page_title: "turingpi_network_switch Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `network_switch` from the BMC path-form API.
+  Switch configuration from the BMC.
 ---
 
 # turingpi_network_switch (Data Source)
 
-Reads `network_switch` from bmcd hive 2.59.0.
+Reads the switch configuration, running and confirmed, from `GET /api/bmc/network/switch`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "network_switch" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

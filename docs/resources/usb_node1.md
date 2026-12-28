@@ -2,25 +2,30 @@
 page_title: "turingpi_usb_node1 Resource - Turing Pi"
 subcategory: ""
 description: |-
-  Routes node 1 USB to the alternative port on board revision v2.4.
+  Routes node 1 USB to the alternative port.
 ---
 
 # turingpi_usb_node1 (Resource)
 
-Routes node 1 USB to the alternative port on board revision v2.4.
+Routes node 1 USB to the alternative port. This exists on board revision v2.4. Destroy routes node 1 USB back to the default port.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_usb_node1" "this" {
-  # alternative_port
+resource "turingpi_usb_node1" "node1" {
+  alternative_port = true
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `alternative_port`.
+- `alternative_port` - (Required, Boolean) True routes node 1 USB to the alternative port.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Import
+
+```shell
+terraform import turingpi_usb_node1.node1 usb-node1
+```
+

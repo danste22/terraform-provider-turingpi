@@ -2,12 +2,14 @@
 page_title: "turingpi_ssh_keys Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `ssh_keys` from the BMC path-form API.
+  SSH keys from the BMC.
 ---
 
 # turingpi_ssh_keys (Data Source)
 
-Reads `ssh_keys` from bmcd hive 2.59.0.
+Reads the SSH keys root trusts from `GET /api/bmc/access/ssh-keys`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "ssh_keys" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

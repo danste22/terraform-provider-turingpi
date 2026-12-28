@@ -98,4 +98,4 @@ output "usb_configuration" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=get&type=usb` | Retrieve current USB configuration |
+| `GET /api/bmc/usb` | Retrieve current USB configuration |

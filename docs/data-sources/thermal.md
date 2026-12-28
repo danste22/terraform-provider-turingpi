@@ -2,12 +2,14 @@
 page_title: "turingpi_thermal Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `thermal` from the BMC path-form API.
+  Thermal state from the BMC.
 ---
 
 # turingpi_thermal (Data Source)
 
-Reads `thermal` from bmcd hive 2.59.0.
+Reads temperature sensors, trip points, and the fan step from `GET /api/bmc/thermal`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "thermal" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

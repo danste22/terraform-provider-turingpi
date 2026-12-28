@@ -7,20 +7,30 @@ description: |-
 
 # turingpi_firmware_sources (Resource)
 
-Replaces the firmware sources the board looks at.
+Replaces the firmware sources the board looks at. Destroy removes the resource from state and leaves the sources on the board.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_firmware_sources" "this" {
-  # sources
+resource "turingpi_firmware_sources" "board" {
+  sources = file("${path.module}/firmware-sources.json")
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `sources`.
+- `sources` - (Required, String) The sources document as JSON.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `firmware-sources`.
+- `document` - The sources currently on the board, as JSON.
+
+## Import
+
+```shell
+terraform import turingpi_firmware_sources.board firmware-sources
+```
+

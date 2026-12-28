@@ -127,4 +127,4 @@ output "uart_outputs" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=get&type=uart&node={n}&encoding={enc}` | Read buffered UART output |
+| `GET /api/bmc?opt=get&type=uart&node={n}&encoding={enc}` | Read buffered UART output. Hive has no path form for this call. |

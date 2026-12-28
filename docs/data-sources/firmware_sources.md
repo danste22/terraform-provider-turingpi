@@ -2,12 +2,14 @@
 page_title: "turingpi_firmware_sources Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `firmware_sources` from the BMC path-form API.
+  Firmware sources from the BMC.
 ---
 
 # turingpi_firmware_sources (Data Source)
 
-Reads `firmware_sources` from bmcd hive 2.59.0.
+Reads where the board looks for firmware from `GET /api/bmc/firmware/sources`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "firmware_sources" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

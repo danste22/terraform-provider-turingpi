@@ -108,4 +108,4 @@ In addition to all arguments above, the following attributes are exported:
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=network` | Trigger network switch reset |
+| `POST /api/bmc/network/reset` | Trigger network switch reset |

@@ -23,7 +23,7 @@ resource "turingpi_bmc_reboot" "maintenance" {}
 
 ```hcl
 resource "turingpi_bmc_firmware" "upgrade" {
-  firmware_file = "/path/to/firmware.swu"
+  firmware_file = "/path/to/firmware.tpu"
 }
 
 resource "turingpi_bmc_reboot" "post_upgrade" {
@@ -151,11 +151,11 @@ In addition to all arguments above, the following attributes are exported:
 
 ## Readiness Check
 
-When `wait_for_ready = true`, the provider polls the BMC's `/api/bmc?opt=get&type=about` endpoint until it responds with HTTP 200, indicating the BMC is ready to accept commands.
+When `wait_for_ready = true`, the provider polls the BMC's `/api/bmc/about` endpoint until it responds with HTTP 200, indicating the BMC is ready to accept commands.
 
 ## API Endpoint Used
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=reboot` | Trigger BMC reboot |
-| `GET /api/bmc?opt=get&type=about` | Check BMC readiness |
+| `POST /api/bmc/reboot` | Trigger BMC reboot |
+| `GET /api/bmc/about` | Check BMC readiness |

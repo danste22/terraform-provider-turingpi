@@ -104,5 +104,12 @@ In addition to all arguments above, the following attributes are exported:
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=usb_boot&node={n}` | Enable USB boot mode |
-| `GET /api/bmc?opt=set&type=clear_usb_boot&node={n}` | Clear USB boot (on destroy) |
+| `POST /api/bmc/usb-boot` | Enable USB boot mode |
+| `POST /api/bmc/usb-boot/clear` | Clear USB boot (on destroy) |
+
+## Import
+
+```shell
+terraform import turingpi_usb_boot.node1 usb-boot-node-1
+```
+

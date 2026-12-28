@@ -2,12 +2,14 @@
 page_title: "turingpi_firmware_check Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `firmware_check` from the BMC path-form API.
+  Firmware update check from the BMC.
 ---
 
 # turingpi_firmware_check (Data Source)
 
-Reads `firmware_check` from bmcd hive 2.59.0.
+Reads whether a newer firmware release exists, per channel, from `GET /api/bmc/firmware/check`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "firmware_check" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

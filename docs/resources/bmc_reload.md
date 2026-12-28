@@ -132,11 +132,11 @@ In addition to all arguments above, the following attributes are exported:
 
 ## Readiness Check
 
-When `wait_for_ready = true`, the provider polls the BMC's `/api/bmc?opt=get&type=about` endpoint until it responds with HTTP 200, indicating the daemon is ready to accept commands.
+When `wait_for_ready = true`, the provider polls the BMC's `/api/bmc/about` endpoint until it responds with HTTP 200, indicating the daemon is ready to accept commands.
 
 ## API Endpoint Used
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=reload` | Trigger daemon reload |
-| `GET /api/bmc?opt=get&type=about` | Check daemon readiness |
+| `POST /api/bmc/reload` | Trigger daemon reload |
+| `GET /api/bmc/about` | Check daemon readiness |

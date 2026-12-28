@@ -2,25 +2,37 @@
 page_title: "turingpi_tls_certificate Resource - Turing Pi"
 subcategory: ""
 description: |-
-  Installs the HTTPS certificate this board serves. The private key is sensitive.
+  Installs the HTTPS certificate this board serves.
 ---
 
 # turingpi_tls_certificate (Resource)
 
-Installs the HTTPS certificate this board serves. The private key is sensitive.
+Installs the HTTPS certificate this board serves. The private key is never read back. Destroy removes the certificate.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_tls_certificate" "this" {
-  # certificate, private_key
+resource "turingpi_tls_certificate" "board" {
+  certificate = file("${path.module}/bmc.crt")
+  private_key = file("${path.module}/bmc.key")
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `certificate, private_key`.
+- `certificate` - (Required, String) PEM. Intermediates may follow the leaf, leaf first.
+- `private_key` - (Required, String, Sensitive) PEM. Never logged and never returned.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `tls-certificate`.
+- `document` - The certificate metadata as JSON.
+
+## Import
+
+```shell
+terraform import turingpi_tls_certificate.board tls-certificate
+```
+

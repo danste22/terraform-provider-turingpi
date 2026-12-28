@@ -206,4 +206,4 @@ resource "turingpi_uart" "setup" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=uart&node={n}&cmd={command}` | Write data to UART |
+| `POST /api/bmc?opt=set&type=uart&node={n}&cmd={command}` | Write data to UART. Hive has no path form for this call. |

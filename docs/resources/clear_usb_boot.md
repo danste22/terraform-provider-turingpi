@@ -110,4 +110,4 @@ In addition to all arguments above, the following attributes are exported:
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=set&type=clear_usb_boot&node={n}` | Clear USB boot status |
+| `POST /api/bmc/usb-boot/clear` | Clear USB boot status |

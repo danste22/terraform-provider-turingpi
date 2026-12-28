@@ -2,12 +2,14 @@
 page_title: "turingpi_hostname Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `hostname` from the BMC path-form API.
+  Board hostname from the BMC.
 ---
 
 # turingpi_hostname (Data Source)
 
-Reads `hostname` from bmcd hive 2.59.0.
+Reads the live hostname and the name after the next boot from `GET /api/bmc/hostname`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "hostname" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

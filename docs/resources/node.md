@@ -2,12 +2,14 @@
 page_title: "turingpi_node Resource - Turing Pi"
 subcategory: ""
 description: |-
-  Comprehensive management of a Turing Pi compute node including power control, firmware flashing, and boot verification.
+  Deprecated combined node resource. Prefer composing turingpi_power and turingpi_flash.
 ---
 
 # turingpi_node (Resource)
 
-Provides comprehensive management of a Turing Pi compute node, combining power control, firmware flashing, and boot verification into a single resource.
+Deprecated. Compose `turingpi_power` and `turingpi_flash` instead.
+
+This resource still combines power control, firmware flashing, and boot verification into a single object.
 
 ~> **Note:** Do not manage the same physical node with both `turingpi_node` and `turingpi_power` (or `turingpi_flash`). They write the same BMC power/flash state with no coordination, so two resources targeting one node will fight each other and report perpetual drift. Use `turingpi_node` for combined provisioning, or the focused `turingpi_power` / `turingpi_flash` resources for the same node - not both.
 
@@ -140,4 +142,8 @@ The `login_prompt_timeout` controls how long to wait for the boot to complete. I
 
 ## Import
 
-This resource does not support `terraform import`.
+Import with the node ID, or with `node-N`:
+
+```shell
+terraform import turingpi_node.node1 node-1
+```

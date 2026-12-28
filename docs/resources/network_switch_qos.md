@@ -7,20 +7,32 @@ description: |-
 
 # turingpi_network_switch_qos (Resource)
 
-Tests, confirms, or reverts a switch QoS policy.
+Tests, confirms, or reverts a switch QoS policy. Destroy reverts.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_network_switch_qos" "this" {
-  # action
+resource "turingpi_network_switch_qos" "board" {
+  action = "confirm"
+  config = file("${path.module}/qos.json")
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `action`.
+- `action` - (Required, String) `test`, `confirm`, or `revert`.
+- `config` - (Optional, String) QoS request body as JSON. Merged with `action`.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - `network-switch-qos`.
+- `document` - QoS capability, port policy, and pending trial as JSON.
+
+## Import
+
+```shell
+terraform import turingpi_network_switch_qos.board network-switch-qos
+```
+

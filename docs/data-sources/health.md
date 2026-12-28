@@ -2,12 +2,14 @@
 page_title: "turingpi_health Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `health` from the BMC path-form API.
+  Board health from the BMC.
 ---
 
 # turingpi_health (Data Source)
 
-Reads `health` from bmcd hive 2.59.0.
+Reads uptime, load, memory, NAND, and clock from `GET /api/bmc/health`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "health" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

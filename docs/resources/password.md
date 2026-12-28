@@ -2,25 +2,32 @@
 page_title: "turingpi_password Resource - Turing Pi"
 subcategory: ""
 description: |-
-  Changes a local BMC account password. Passwords are sensitive and never read back.
+  Changes a local BMC account password.
 ---
 
 # turingpi_password (Resource)
 
-Changes a local BMC account password. Passwords are sensitive and never read back.
+Changes a local BMC account password. Passwords are never read back into state. Destroy removes the resource from state and leaves the password on the board.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_password" "this" {
-  # username, current_password, new_password
+resource "turingpi_password" "root" {
+  username         = "root"
+  current_password = var.current_password
+  new_password     = var.new_password
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `username, current_password, new_password`.
+- `username` - (Required, String) Whose password. `root` on a board.
+- `current_password` - (Required, String, Sensitive) The current password.
+- `new_password` - (Required, String, Sensitive) The new password. Hive requires at least 12 characters.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Import
+
+This resource is not importable. The BMC does not return passwords.
+

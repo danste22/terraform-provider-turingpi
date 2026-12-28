@@ -2,12 +2,14 @@
 page_title: "turingpi_config Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `config` from the BMC path-form API.
+  Configuration document from the BMC.
 ---
 
 # turingpi_config (Data Source)
 
-Reads `config` from bmcd hive 2.59.0.
+Reads the full configuration document from `GET /api/bmc/config`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "config" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

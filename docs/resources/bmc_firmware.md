@@ -19,7 +19,7 @@ This resource supports two modes:
 
 ```hcl
 resource "turingpi_bmc_firmware" "upgrade" {
-  firmware_file = "/path/to/bmc-firmware-2.0.6.swu"
+  firmware_file = "/path/to/bmc-firmware-2.0.6.tpu"
   timeout       = 300
 }
 ```
@@ -28,7 +28,7 @@ resource "turingpi_bmc_firmware" "upgrade" {
 
 ```hcl
 resource "turingpi_bmc_firmware" "upgrade" {
-  firmware_file = "/tmp/bmc-firmware.swu"
+  firmware_file = "/tmp/bmc-firmware.tpu"
   bmc_local     = true
   timeout       = 300
 }
@@ -43,7 +43,7 @@ variable "bmc_firmware_version" {
 }
 
 resource "turingpi_bmc_firmware" "upgrade" {
-  firmware_file = "/path/to/bmc-firmware-${var.bmc_firmware_version}.swu"
+  firmware_file = "/path/to/bmc-firmware-${var.bmc_firmware_version}.tpu"
 
   triggers = {
     version = var.bmc_firmware_version
@@ -56,7 +56,7 @@ resource "turingpi_bmc_firmware" "upgrade" {
 ```hcl
 resource "null_resource" "download_firmware" {
   provisioner "local-exec" {
-    command = "curl -o /tmp/bmc-firmware.swu https://example.com/firmware/latest.swu"
+    command = "curl -o /tmp/bmc-firmware.tpu https://example.com/firmware/latest.tpu"
   }
 
   triggers = {
@@ -65,7 +65,7 @@ resource "null_resource" "download_firmware" {
 }
 
 resource "turingpi_bmc_firmware" "upgrade" {
-  firmware_file = "/tmp/bmc-firmware.swu"
+  firmware_file = "/tmp/bmc-firmware.tpu"
 
   triggers = {
     download_id = null_resource.download_firmware.id
@@ -86,7 +86,7 @@ variable "upgrade_bmc" {
 resource "turingpi_bmc_firmware" "upgrade" {
   count = var.upgrade_bmc ? 1 : 0
 
-  firmware_file = "/path/to/bmc-firmware.swu"
+  firmware_file = "/path/to/bmc-firmware.tpu"
   timeout       = 600
 }
 ```
@@ -115,7 +115,7 @@ In addition to all arguments above, the following attributes are exported:
 
 - **Create**: Creates this resource triggers a firmware upgrade. The BMC will reboot after successful upgrade.
 - **Update**: If `firmware_file`, `bmc_local`, or `triggers` change, a new firmware upgrade is performed.
-- **Read**: This is a trigger resource with no server-side state to read.
+- **Read**: Refreshes the current BMC firmware version from `GET /api/bmc/about`.
 - **Delete**: Deleting this resource does not affect the BMC firmware.
 
 ## Important Considerations
@@ -146,9 +146,16 @@ output "current_firmware" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=get&type=about` | Get current firmware version |
-| `GET /api/bmc?opt=set&type=firmware&length=<bytes>` | Initiate firmware upload |
-| `GET /api/bmc?opt=set&type=firmware&local&file=<path>` | Initiate local firmware upgrade |
+| `GET /api/bmc/about` | Get current firmware version |
+| `POST /api/bmc?opt=set&type=firmware&length=<bytes>` | Initiate firmware upload. Hive has no path form for this call. |
+| `POST /api/bmc?opt=set&type=firmware&local&file=<path>` | Initiate local firmware upgrade. Hive has no path form for this call. |
 | `POST /api/bmc/upload/{handle}` | Upload firmware file data |
-| `GET /api/bmc/upload/{handle}/cancel` | Cancel firmware upload |
-| `GET /api/bmc?opt=get&type=flash` | Check upgrade progress |
+| `POST /api/bmc/upload/{handle}/cancel` | Cancel firmware upload |
+| `GET /api/bmc?opt=get&type=flash` | Check upgrade progress. Hive has no path form for this call. |
+
+## Import
+
+```shell
+terraform import turingpi_bmc_firmware.upgrade bmc-firmware
+```
+

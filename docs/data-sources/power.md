@@ -130,4 +130,4 @@ output "cluster_power_report" {
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /api/bmc?opt=get&type=power` | Retrieve power status of all nodes |
+| `GET /api/bmc/power` | Retrieve power status of all nodes |

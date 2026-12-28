@@ -2,12 +2,14 @@
 page_title: "turingpi_access Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `access` from the BMC path-form API.
+  Access state from the BMC.
 ---
 
 # turingpi_access (Data Source)
 
-Reads `access` from bmcd hive 2.59.0.
+Reads who may reach the board, and how this request reached it, from `GET /api/bmc/access`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "access" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

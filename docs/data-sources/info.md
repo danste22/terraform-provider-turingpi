@@ -129,6 +129,6 @@ This data source queries the following BMC API endpoints:
 
 | Endpoint | Purpose |
 |----------|---------|
-| `/api/bmc?opt=get&type=about` | Version information |
-| `/api/bmc?opt=get&type=info` | Network and storage info |
-| `/api/bmc?opt=get&type=power` | Node power status |
+| `GET /api/bmc/about` | Version information |
+| `GET /api/bmc/info` | Network and storage info |
+| `GET /api/bmc/power` | Node power status |

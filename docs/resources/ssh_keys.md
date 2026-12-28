@@ -9,18 +9,28 @@ description: |-
 
 Manages the SSH public keys root trusts.
 
-Requires bmcd hive 2.59.0 path-form API.
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-resource "turingpi_ssh_keys" "this" {
-  # keys
+resource "turingpi_ssh_keys" "root" {
+  keys = [file("~/.ssh/id_ed25519.pub")]
 }
 ```
 
 ## Argument Reference
 
-See the provider schema. Required fields: `keys`.
+- `keys` - (Required, Set of String) Public keys as they appear in a `.pub` file.
 
-Action resources (`backup`, `storage_repair`, `sdcard_format`) are not importable: create runs the action and destroy is a no-op, except where destroy reverts a pending change.
+## Attribute Reference
+
+- `id` - Resource identifier.
+- `document` - The SSH keys response as JSON.
+
+## Import
+
+```shell
+terraform import turingpi_ssh_keys.root ssh-keys
+```
+

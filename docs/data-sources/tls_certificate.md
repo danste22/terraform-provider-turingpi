@@ -2,12 +2,14 @@
 page_title: "turingpi_tls_certificate Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `tls_certificate` from the BMC path-form API.
+  HTTPS certificate metadata from the BMC.
 ---
 
 # turingpi_tls_certificate (Data Source)
 
-Reads `tls_certificate` from bmcd hive 2.59.0.
+Reads the certificate the board serves from `GET /api/bmc/tls/certificate`. The private key is never returned.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
@@ -19,4 +21,11 @@ output "tls_certificate" {
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+This data source takes no arguments.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

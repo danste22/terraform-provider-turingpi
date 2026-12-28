@@ -2,21 +2,32 @@
 page_title: "turingpi_firmware_available Data Source - Turing Pi"
 subcategory: ""
 description: |-
-  Reads `firmware_available` from the BMC path-form API.
+  Firmware catalogue candidates from the BMC.
 ---
 
 # turingpi_firmware_available (Data Source)
 
-Reads `firmware_available` from bmcd hive 2.59.0.
+Reads every enabled firmware source's candidates from `GET /api/bmc/firmware/available`.
+
+Requires bmcd hive 2.59.0.
 
 ## Example Usage
 
 ```hcl
-data "turingpi_firmware_available" "this" {}
+data "turingpi_firmware_available" "this" {
+  refresh = true
+}
 
-output "firmware_available" {
+output "available" {
   value = data.turingpi_firmware_available.this.document
 }
 ```
 
-Most of these data sources expose the BMC JSON as `document`. Typed data sources that already existed (`about`, `info`, `power`, `usb`, `uart`, `sdcard`) keep their fields.
+## Argument Reference
+
+- `refresh` - (Optional, Boolean) Ask the board to re-poll sources behind the answer. Defaults to `false`.
+
+## Attribute Reference
+
+- `id` - Data source identifier.
+- `document` - The BMC response as JSON.

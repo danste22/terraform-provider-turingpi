@@ -7,17 +7,20 @@ description: |-
 
 # Turing Pi Provider
 
-The Turing Pi provider enables Terraform-based management of [Turing Pi 2.5](https://turingpi.com/) clusters through the BMC (Baseboard Management Controller) API.
+The Turing Pi provider manages a Turing Pi 2 BMC that runs this fork's firmware, bmcd hive 2.59.0. It uses the path-form BMC API to power and flash compute nodes and to manage board settings.
+
+v2.0.0 requires that firmware. See the migration guide in the provider repository if you are moving from v1.x.
 
 ## Features
 
-- **Power Management** - Control power state of individual compute nodes
-- **Firmware Flashing** - Flash firmware images to nodes
-- **Boot Verification** - Monitor UART output to verify successful boot with configurable patterns
-- **Node Provisioning** - Combined resource for complete node management
-- **Talos Linux Support** - Built-in support for Talos Linux boot detection
-- **TLS Flexibility** - Skip certificate verification for self-signed or expired BMC certificates
-- **Transient Failure Retry** - reads and idempotent BMC calls (power, reload, authenticate) retry connection errors and 502/503/504 responses with exponential backoff; mutations that are unsafe to repeat (flash, reset, firmware) get a single attempt
+- Node power, flash, USB routing, USB boot, and UART
+- BMC firmware catalogue install, or local `.tpu` upload
+- Board hostname, NTP, cooling, config, and backup
+- Access and TLS, including password, SSH keys, client CA, certificate, and ACME
+- Network address and switch apply with confirm and revert
+- SD card status, format, and storage repair
+- BMC reboot and daemon reload
+- Retry of reads and of the idempotent power, reload, and authenticate calls
 
 ## Example Usage
 
@@ -41,83 +44,96 @@ resource "turingpi_power" "node1" {
   node  = 1
   state = "on"
 }
-```
 
-### Talos Linux Example
-
-```hcl
-resource "turingpi_node" "talos_node" {
-  node                 = 1
-  power_state          = "on"
-  boot_check           = true
-  boot_check_pattern   = "machine is running and ready"
-  login_prompt_timeout = 180
+resource "turingpi_flash" "node1" {
+  node         = 1
+  firmware_url = "https://example.local/firmware.img"
 }
 ```
 
 ## Authentication
 
-The provider requires BMC credentials to authenticate with the Turing Pi board.
+The provider logs in to the BMC with a username and password, then sends the bearer token on later calls.
 
-### Configuration Options
-
-- `username` - (Required) BMC username. Can also be set via `TURINGPI_USERNAME` environment variable.
-- `password` - (Required) BMC password. Can also be set via `TURINGPI_PASSWORD` environment variable.
-- `endpoint` - (Optional) BMC API endpoint URL. Defaults to `https://turingpi.local`. Can also be set via `TURINGPI_ENDPOINT` environment variable.
-- `insecure` - (Optional) Skip TLS certificate verification. Useful for self-signed or expired certificates. Defaults to `false`. Can also be set via `TURINGPI_INSECURE` environment variable.
-
-### Using Environment Variables
+- `username` - (Required) BMC username. Can also be set with `TURINGPI_USERNAME`.
+- `password` - (Required, Sensitive) BMC password. Can also be set with `TURINGPI_PASSWORD`.
+- `endpoint` - (Optional) BMC API URL. Defaults to `https://turingpi.local`. Can also be set with `TURINGPI_ENDPOINT`.
+- `insecure` - (Optional) Skip TLS certificate verification. Defaults to `false`. Can also be set with `TURINGPI_INSECURE`.
 
 ```bash
 export TURINGPI_USERNAME=root
 export TURINGPI_PASSWORD=turing
 export TURINGPI_ENDPOINT=https://10.10.88.70
-export TURINGPI_INSECURE=true  # optional, for self-signed/expired certs
+export TURINGPI_INSECURE=true
 ```
 
 ```hcl
 provider "turingpi" {}
 ```
 
+## Data Sources
+
+- [turingpi_about](data-sources/about.md) - BMC version and build information
+- [turingpi_info](data-sources/info.md) - Version, network, storage, and node power
+- [turingpi_power](data-sources/power.md) - Power state of nodes 1-4
+- [turingpi_usb](data-sources/usb.md) - Current USB routing
+- [turingpi_uart](data-sources/uart.md) - UART buffer for one node
+- [turingpi_sdcard](data-sources/sdcard.md) - SD card size and free space
+- [turingpi_sdcard_files](data-sources/sdcard_files.md) - Files on the SD card
+- [turingpi_health](data-sources/health.md) - Board health
+- [turingpi_nodes](data-sources/nodes.md) - Node inventory
+- [turingpi_storage](data-sources/storage.md) - Settings storage state
+- [turingpi_access](data-sources/access.md) - Access state
+- [turingpi_config](data-sources/config.md) - Configuration document
+- [turingpi_hostname](data-sources/hostname.md) - Board hostname
+- [turingpi_thermal](data-sources/thermal.md) - Temperatures and fan step
+- [turingpi_network](data-sources/network.md) - Interfaces and switch ports
+- [turingpi_network_address](data-sources/network_address.md) - Board address
+- [turingpi_network_address_limits](data-sources/network_address_limits.md) - Address bounds
+- [turingpi_network_switch](data-sources/network_switch.md) - Switch configuration
+- [turingpi_network_switch_presets](data-sources/network_switch_presets.md) - Switch presets
+- [turingpi_network_switch_metrics](data-sources/network_switch_metrics.md) - Switch metrics
+- [turingpi_network_switch_macs](data-sources/network_switch_macs.md) - Learned MAC addresses
+- [turingpi_network_switch_qos](data-sources/network_switch_qos.md) - Switch QoS
+- [turingpi_ntp](data-sources/ntp.md) - Time sources
+- [turingpi_cooling](data-sources/cooling.md) - Cooling devices
+- [turingpi_firmware_slots](data-sources/firmware_slots.md) - Firmware slots
+- [turingpi_firmware_sources](data-sources/firmware_sources.md) - Firmware sources
+- [turingpi_firmware_available](data-sources/firmware_available.md) - Catalogue candidates
+- [turingpi_firmware_check](data-sources/firmware_check.md) - Firmware update check
+- [turingpi_tls_certificate](data-sources/tls_certificate.md) - Served certificate metadata
+- [turingpi_tls_acme](data-sources/tls_acme.md) - ACME settings
+- [turingpi_ssh_keys](data-sources/ssh_keys.md) - SSH keys
+
 ## Resources
 
-- [turingpi_power](resources/power.md) - Control node power state
-- [turingpi_flash](resources/flash.md) - Flash firmware to a node
-- [turingpi_node](resources/node.md) - Comprehensive node management
-
-## Related Modules
-
-For cluster deployment, use the [terraform-turingpi-modules](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi):
-
-| Module | Description |
-|--------|-------------|
-| [flash-nodes](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/flash-nodes) | Flash firmware to multiple nodes |
-| [talos-cluster](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/talos-cluster) | Deploy Talos Kubernetes cluster |
-| [k3s-cluster](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/k3s-cluster) | Deploy K3s Kubernetes cluster on Armbian |
-| [metallb](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/metallb) | MetalLB load balancer addon |
-| [ingress-nginx](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/ingress-nginx) | NGINX Ingress controller addon |
-| [longhorn](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/longhorn) | Distributed block storage with NVMe support |
-| [monitoring](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/monitoring) | Prometheus, Grafana, Alertmanager stack |
-| [portainer](https://registry.terraform.io/modules/freed-dev-llc/modules/turingpi/latest/submodules/portainer) | Cluster management agent (CE/BE) |
-
-```hcl
-module "flash" {
-  source  = "freed-dev-llc/modules/turingpi//modules/flash-nodes"
-  version = ">= 1.6.0"
-
-  nodes = {
-    1 = { firmware = "talos-arm64.raw" }
-    2 = { firmware = "talos-arm64.raw" }
-  }
-}
-
-module "cluster" {
-  source  = "freed-dev-llc/modules/turingpi//modules/talos-cluster"
-  version = ">= 1.6.0"
-
-  cluster_name     = "my-cluster"
-  cluster_endpoint = "https://10.10.88.73:6443"
-  control_plane    = [{ host = "10.10.88.73", hostname = "turing-cp1" }]
-  workers          = [{ host = "10.10.88.74", hostname = "turing-w1" }]
-}
-```
+- [turingpi_power](resources/power.md) - Node power
+- [turingpi_flash](resources/flash.md) - Node flash
+- [turingpi_usb](resources/usb.md) - USB routing
+- [turingpi_usb_node1](resources/usb_node1.md) - Node 1 alternative USB port
+- [turingpi_usb_boot](resources/usb_boot.md) - USB boot
+- [turingpi_clear_usb_boot](resources/clear_usb_boot.md) - Clear USB boot
+- [turingpi_node_to_msd](resources/node_to_msd.md) - USB mass-storage mode
+- [turingpi_uart](resources/uart.md) - UART write
+- [turingpi_bmc_firmware](resources/bmc_firmware.md) - Local BMC firmware upload
+- [turingpi_firmware_sources](resources/firmware_sources.md) - Firmware sources
+- [turingpi_firmware](resources/firmware.md) - Catalogue firmware stage
+- [turingpi_hostname](resources/hostname.md) - BMC hostname
+- [turingpi_ntp](resources/ntp.md) - Time sources
+- [turingpi_cooling](resources/cooling.md) - Cooling
+- [turingpi_config](resources/config.md) - Configuration apply
+- [turingpi_password](resources/password.md) - Password change
+- [turingpi_ssh_keys](resources/ssh_keys.md) - SSH keys
+- [turingpi_client_ca](resources/client_ca.md) - Client CA
+- [turingpi_tls_certificate](resources/tls_certificate.md) - HTTPS certificate
+- [turingpi_tls_acme](resources/tls_acme.md) - ACME
+- [turingpi_backup](resources/backup.md) - Configuration backup
+- [turingpi_storage_repair](resources/storage_repair.md) - Storage repair
+- [turingpi_sdcard_format](resources/sdcard_format.md) - SD card format
+- [turingpi_network_address](resources/network_address.md) - Board address
+- [turingpi_network_switch](resources/network_switch.md) - Switch layout
+- [turingpi_network_switch_qos](resources/network_switch_qos.md) - Switch QoS
+- [turingpi_network_reset](resources/network_reset.md) - Switch reset
+- [turingpi_bmc_reboot](resources/bmc_reboot.md) - BMC reboot
+- [turingpi_bmc_reload](resources/bmc_reload.md) - BMC daemon reload
+- [turingpi_node](resources/node.md) - Deprecated combined node resource

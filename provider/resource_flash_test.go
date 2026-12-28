@@ -71,18 +71,18 @@ func TestResourceFlash_RequiredFields(t *testing.T) {
 		t.Error("firmware_url should be Optional (use ExactlyOneOf with firmware_file)")
 	}
 
-	for _, f := range []string{"firmware_file", "firmware_url"} {
+	for _, f := range []string{"firmware_file", "firmware_url", "firmware_sdcard"} {
 		exo := r.Schema[f].ExactlyOneOf
-		if len(exo) != 2 {
-			t.Errorf("%s should declare ExactlyOneOf with 2 entries, got %v", f, exo)
+		if len(exo) != 3 {
+			t.Errorf("%s should declare ExactlyOneOf with 3 entries, got %v", f, exo)
 			continue
 		}
 		got := map[string]bool{}
 		for _, s := range exo {
 			got[s] = true
 		}
-		if !got["firmware_file"] || !got["firmware_url"] {
-			t.Errorf("%s ExactlyOneOf should contain firmware_file + firmware_url, got %v", f, exo)
+		if !got["firmware_file"] || !got["firmware_url"] || !got["firmware_sdcard"] {
+			t.Errorf("%s ExactlyOneOf should contain firmware_file, firmware_url and firmware_sdcard, got %v", f, exo)
 		}
 	}
 }

@@ -39,19 +39,26 @@ func resourceFlash() *schema.Resource {
 				Type:         schema.TypeString,
 				Optional:     true,
 				ForceNew:     true,
-				ExactlyOneOf: []string{"firmware_file", "firmware_url"},
+				ExactlyOneOf: []string{"firmware_file", "firmware_url", "firmware_sdcard"},
 				Description:  "Path to the firmware file to flash, streamed to the BMC. **Deprecated:** the BMC reports completion when the upload finishes, not when the eMMC write does (issue #63). Prefer `firmware_url`.",
 			},
 			"firmware_url": {
 				Type:         schema.TypeString,
 				Optional:     true,
 				ForceNew:     true,
-				ExactlyOneOf: []string{"firmware_file", "firmware_url"},
+				ExactlyOneOf: []string{"firmware_file", "firmware_url", "firmware_sdcard"},
 				Description:  "HTTP(S) URL the BMC will fetch the firmware from directly. The BMC reports completion only after the full download + decompress + eMMC write, so this is the only reliable code path on current BMC firmware.",
 				ValidateDiagFunc: validation.ToDiagFunc(validation.StringMatch(
 					regexp.MustCompile(`^https?://`),
 					"firmware_url must start with http:// or https://",
 				)),
+			},
+			"firmware_sdcard": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
+				ExactlyOneOf: []string{"firmware_file", "firmware_url", "firmware_sdcard"},
+				Description:  "Card-relative path from GET /api/bmc/sdcard/files. The BMC writes that file to the node.",
 			},
 		},
 		Timeouts: &schema.ResourceTimeout{
@@ -119,6 +126,9 @@ func resourceFlashCreate(ctx context.Context, d *schema.ResourceData, meta inter
 	// accurate (it covers download + decompress + eMMC write end-to-end).
 	if firmwareURL, ok := d.Get("firmware_url").(string); ok && firmwareURL != "" {
 		return resourceFlashFromURL(ctx, d, config, node, apiNode, firmwareURL)
+	}
+	if sdcardPath, ok := d.Get("firmware_sdcard").(string); ok && sdcardPath != "" {
+		return resourceFlashFromSDCard(ctx, d, config, node, apiNode, sdcardPath)
 	}
 
 	// Streaming path (firmware_file). Warn about the known Done-too-early bug
@@ -205,6 +215,40 @@ func resourceFlashFromURL(ctx context.Context, d *schema.ResourceData, config *P
 		return diag.FromErr(err)
 	}
 	d.SetId(fmt.Sprintf("flash-node-%d", node))
+	return nil
+}
+
+func resourceFlashFromSDCard(ctx context.Context, d *schema.ResourceData, config *ProviderConfig, node, apiNode int, sdcardPath string) diag.Diagnostics {
+	if err := flashFirmwareSDCard(ctx, config.Endpoint, config.Token, node, apiNode, sdcardPath); err != nil {
+		return diag.FromErr(err)
+	}
+	d.SetId(fmt.Sprintf("flash-node-%d", node))
+	return nil
+}
+
+func flashFirmwareSDCard(ctx context.Context, endpoint, token string, node, apiNode int, sdcardPath string) error {
+	tflog.Info(ctx, "flashing node from SD card", map[string]interface{}{
+		"node": node, "path": sdcardPath,
+	})
+	client := bmcAPI(endpoint, token)
+	if err := setNodePower(ctx, client, node, false); err != nil {
+		return fmt.Errorf("failed to power off node before flash: %w", err)
+	}
+	time.Sleep(2 * time.Second)
+
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "flash")
+	query.Set("node", fmt.Sprintf("%d", apiNode))
+	query.Set("file", sdcardPath)
+	query.Set("sdcard", "1")
+	if err := client.LegacyPost(ctx, query, nil); err != nil {
+		return fmt.Errorf("SD-card flash initiation failed: %w", err)
+	}
+	if err := pollFlashUntilDone(ctx, endpoint, token, 25*time.Minute); err != nil {
+		return err
+	}
+	tflog.Info(ctx, "flash completed successfully", map[string]interface{}{"node": node})
 	return nil
 }
 

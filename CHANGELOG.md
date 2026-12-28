@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a path-form BMC client for hive 2.59.0. Success is bare JSON or `204`. Refusals are `application/problem+json`. Login failure is 401. `ProviderConfig` holds the client. Logout is `POST /api/bmc/logout`.
 - Existing BMC resources and data sources use the path-form successors. Flash, local firmware upload, flash progress, and UART stay on the hive operations that have no path form, using POST where hive requires it.
 - Retry allowlist now covers GET, authenticate, and the idempotent path-form POSTs for power and reload.
+- Add resources and data sources for the remaining hive 2.59.0 operations: access, TLS, firmware catalogue, network confirm, NTP, cooling, hostname, storage, SSH keys, backup, and related board settings.
 
 ### Dependencies
 

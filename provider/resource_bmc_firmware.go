@@ -16,8 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-
-
 func resourceBMCFirmware() *schema.Resource {
 	return &schema.Resource{
 		Description:   "Upgrades the BMC firmware on the Turing Pi. The BMC will reboot after a successful firmware update.",

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SSH host-key checking fails closed when enabled. gosec path and permission findings in the cluster helpers are cleaned.
 - golangci-lint enables `bodyclose`, `errorlint`, and `gosec`.
 - README provider pin is `~> 1.7.0`.
+- Durable resources that lacked import now have it (`turingpi_node`, `turingpi_usb_boot`, `turingpi_bmc_firmware`, `turingpi_talos_cluster`). `turingpi_node` is deprecated in favour of composing `turingpi_power` and `turingpi_flash`. `turingpi_bmc_firmware` Read refreshes the BMC firmware version.
 
 ### Dependencies
 

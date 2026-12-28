@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -39,7 +40,24 @@ func resourceUSBBoot() *schema.Resource {
 				Description: "Timestamp when USB boot mode was last enabled.",
 			},
 		},
+		Importer: &schema.ResourceImporter{
+			StateContext: resourceUSBBootImport,
+		},
 	}
+}
+
+func resourceUSBBootImport(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	id := d.Id()
+	nodeStr := strings.TrimPrefix(id, "usb-boot-node-")
+	var node int
+	if _, err := fmt.Sscanf(nodeStr, "%d", &node); err != nil || node < 1 || node > 4 {
+		return nil, fmt.Errorf("invalid import id %q: expected usb-boot-node-1 through usb-boot-node-4", id)
+	}
+	if err := d.Set("node", node); err != nil {
+		return nil, err
+	}
+	d.SetId(fmt.Sprintf("usb-boot-node-%d", node))
+	return []*schema.ResourceData{d}, nil
 }
 
 func resourceUSBBootCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

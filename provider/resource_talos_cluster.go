@@ -21,6 +21,9 @@ func resourceTalosCluster() *schema.Resource {
 		ReadContext:   resourceTalosClusterRead,
 		UpdateContext: resourceTalosClusterUpdate,
 		DeleteContext: resourceTalosClusterDelete,
+		Importer: &schema.ResourceImporter{
+			StateContext: schema.ImportStatePassthroughContext,
+		},
 		Schema: map[string]*schema.Schema{
 			"name": {
 				Type:        schema.TypeString,

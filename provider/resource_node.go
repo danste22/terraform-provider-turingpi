@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -14,10 +15,12 @@ import (
 
 func resourceNode() *schema.Resource {
 	return &schema.Resource{
-		CreateContext: resourceNodeCreate,
-		ReadContext:   resourceNodeStatus,
-		UpdateContext: resourceNodeUpdate,
-		DeleteContext: resourceNodeDelete,
+		Description:        "Composite node resource: optional flash, then power. Prefer composing turingpi_power and turingpi_flash.",
+		DeprecationMessage: "turingpi_node is deprecated; compose turingpi_power and turingpi_flash instead.",
+		CreateContext:      resourceNodeCreate,
+		ReadContext:        resourceNodeStatus,
+		UpdateContext:      resourceNodeUpdate,
+		DeleteContext:      resourceNodeDelete,
 		// Flashing can run on both create and update and may take many minutes;
 		// give it the same headroom as turingpi_flash instead of the SDK's 20m
 		// default, and let users override via a timeouts {} block.
@@ -73,7 +76,24 @@ func resourceNode() *schema.Resource {
 				Description: "Pattern to search for in UART output to confirm successful boot (e.g., 'login:' for standard Linux, 'machine is running and ready' for Talos)",
 			},
 		},
+		Importer: &schema.ResourceImporter{
+			StateContext: resourceNodeImport,
+		},
 	}
+}
+
+func resourceNodeImport(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	id := d.Id()
+	nodeStr := strings.TrimPrefix(id, "node-")
+	var node int
+	if _, err := fmt.Sscanf(nodeStr, "%d", &node); err != nil || node < 1 || node > 4 {
+		return nil, fmt.Errorf("invalid import id %q: expected node-1 through node-4", id)
+	}
+	if err := d.Set("node", node); err != nil {
+		return nil, err
+	}
+	d.SetId(fmt.Sprintf("node-%d", node))
+	return []*schema.ResourceData{d}, nil
 }
 
 // firmwareConfigured reports whether either flash input is set.

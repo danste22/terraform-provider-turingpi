@@ -70,6 +70,9 @@ func resourceBMCFirmware() *schema.Resource {
 				Description: "The firmware version before the upgrade.",
 			},
 		},
+		Importer: &schema.ResourceImporter{
+			StateContext: schema.ImportStatePassthroughContext,
+		},
 	}
 }
 
@@ -101,8 +104,10 @@ func resourceBMCFirmwareCreate(ctx context.Context, d *schema.ResourceData, meta
 }
 
 func resourceBMCFirmwareRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	// Firmware upgrade is a trigger resource - nothing to read back
-	// The firmware version can be read via turingpi_info data source
+	config := meta.(*ProviderConfig)
+	if _, err := fetchBMCAbout(config.Endpoint, config.Token); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to read BMC firmware version: %w", err))
+	}
 	return nil
 }
 

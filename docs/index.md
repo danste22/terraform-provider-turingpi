@@ -2,7 +2,7 @@
 page_title: "Turing Pi Provider"
 subcategory: ""
 description: |-
-  Terraform provider for managing Turing Pi 2.5 BMC (Baseboard Management Controller). Use with the terraform-turingpi-modules for cluster deployment.
+  Terraform provider for managing a Turing Pi 2 BMC on this fork's firmware (bmcd hive 2.59.0).
 ---
 
 # Turing Pi Provider
@@ -26,7 +26,7 @@ terraform {
   required_providers {
     turingpi = {
       source  = "freed-dev-llc/turingpi"
-      version = ">= 1.7.0"
+      version = "~> 2.0.0"
     }
   }
 }

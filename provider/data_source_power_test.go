@@ -290,7 +290,7 @@ func TestDataSourcePowerRead_AuthHeader(t *testing.T) {
 	rd := d.TestResourceData()
 
 	config := &ProviderConfig{
-		Token:    "my-auth-token",
+		Token:    "test-token",
 		Endpoint: server.URL,
 	}
 
@@ -299,8 +299,8 @@ func TestDataSourcePowerRead_AuthHeader(t *testing.T) {
 		t.Fatalf("unexpected error: %v", diags)
 	}
 
-	if capturedAuth != "Bearer my-auth-token" {
-		t.Errorf("expected Authorization 'Bearer my-auth-token', got '%s'", capturedAuth)
+	if capturedAuth != "Bearer test-token" {
+		t.Errorf("expected Authorization 'Bearer test-token', got '%s'", capturedAuth)
 	}
 }
 

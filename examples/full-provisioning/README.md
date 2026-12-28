@@ -47,14 +47,14 @@ When `boot_check = true`, the provider monitors UART output for a login prompt. 
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | ~> 2.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | ~> 2.0.0 |
 
 ## Modules
 
@@ -63,7 +63,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [turingpi_node.node1](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/node) | resource |
 | [turingpi_node.node2](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/node) | resource |
 | [turingpi_node.node3](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/node) | resource |
@@ -72,7 +72,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_boot_pattern"></a> [boot\_pattern](#input\_boot\_pattern) | Pattern to detect in UART output for boot verification | `string` | `"login:"` | no |
 | <a name="input_boot_timeout"></a> [boot\_timeout](#input\_boot\_timeout) | Timeout in seconds to wait for boot completion | `number` | `120` | no |
 | <a name="input_firmware_path"></a> [firmware\_path](#input\_firmware\_path) | Path to the firmware image file | `string` | `""` | no |
@@ -80,13 +80,13 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_node_status"></a> [node\_status](#output\_node\_status) | Power state of all provisioned nodes |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_boot_pattern"></a> [boot\_pattern](#input\_boot\_pattern) | Pattern to detect in UART output for boot verification | `string` | `"login:"` | no |
 | <a name="input_boot_timeout"></a> [boot\_timeout](#input\_boot\_timeout) | Timeout in seconds to wait for boot completion | `number` | `120` | no |
 | <a name="input_firmware_path"></a> [firmware\_path](#input\_firmware\_path) | Path to the firmware image file | `string` | `""` | no |
@@ -94,18 +94,18 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_node_status"></a> [node\_status](#output\_node\_status) | Power state of all provisioned nodes |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | ~> 2.0.0 |
 
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | ~> 2.0.0 |
 <!-- END_TF_DOCS -->

@@ -108,6 +108,7 @@ func (c *BMCClient) GetJSON(ctx context.Context, path string, query url.Values, 
 	if err != nil {
 		return err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return decodeSuccess(resp, dest)
 }
 
@@ -144,6 +145,7 @@ func (c *BMCClient) sendJSON(ctx context.Context, method, path string, payload i
 	if err != nil {
 		return err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return decodeSuccess(resp, dest)
 }
 
@@ -163,6 +165,7 @@ func (c *BMCClient) Delete(ctx context.Context, path string, query url.Values) e
 	if err != nil {
 		return err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return decodeSuccess(resp, nil)
 }
 
@@ -181,6 +184,7 @@ func (c *BMCClient) PostForm(ctx context.Context, path string, form url.Values, 
 	if err != nil {
 		return err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return decodeSuccess(resp, dest)
 }
 

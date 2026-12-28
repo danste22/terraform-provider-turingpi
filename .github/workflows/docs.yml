@@ -39,7 +39,7 @@ jobs:
 
       - name: Generate docs for examples
         run: |
-          for dir in examples/basic examples/flash-firmware examples/full-provisioning examples/talos-cluster examples/k3s-cluster; do
+          for dir in examples/basic examples/flash-firmware examples/full-provisioning examples/board-settings; do
             terraform-docs --output-file README.md --output-mode inject "$dir"
           done
 

@@ -34,5 +34,6 @@ EOF
 	for dir in examples/*/; do
 		terraform -chdir="$dir" fmt -check -diff
 		tflint --chdir="$dir" --config=/src/.tflint.hcl --format=compact
+		terraform-docs --config /src/.terraform-docs.yml "$dir"
 	done
 '

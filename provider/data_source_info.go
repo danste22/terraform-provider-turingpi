@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -249,19 +248,4 @@ func setInfoData(d *schema.ResourceData, info *boardInfoDocument) error {
 		return fmt.Errorf("failed to set storage_devices: %w", err)
 	}
 	return nil
-}
-
-func jsonString(v interface{}) string {
-	switch val := v.(type) {
-	case string:
-		return val
-	case nil:
-		return ""
-	default:
-		raw, err := json.Marshal(val)
-		if err != nil {
-			return fmt.Sprintf("%v", val)
-		}
-		return string(raw)
-	}
 }

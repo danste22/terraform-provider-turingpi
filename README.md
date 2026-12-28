@@ -11,9 +11,9 @@
 [![Downloads](https://img.shields.io/github/downloads/freed-dev-llc/terraform-provider-turingpi/total)](https://github.com/freed-dev-llc/terraform-provider-turingpi/releases)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-A Terraform provider for managing Turing Pi's Baseboard Management Controller (BMC), enabling power management, firmware flashing, and node provisioning.
+A Terraform provider for managing a Turing Pi 2 BMC that runs this fork's firmware (bmcd hive 2.59.0). It powers and flashes compute modules, and it manages the board settings the path-form API exposes.
 
-> **Part of the Turing Pi cluster stack:** this **provider** drives the Turing Pi BMC; the **modules** wrap it into reusable Terraform, and the cluster repos deploy Kubernetes on top — **Talos** or **K3s**.
+> **Part of the Turing Pi cluster stack:** this **provider** drives the Turing Pi BMC. Cluster bring-up lives in separate modules after the nodes are powered and flashed.
 
 [![Terraform Modules — freed-dev-llc/terraform-turingpi-modules](docs/assets/buttons/btn_terraform_turingpi_modules.svg)](https://github.com/freed-dev-llc/terraform-turingpi-modules)
 [![Turing RK1 Ansible — freed-dev-llc/turing-ansible-cluster](docs/assets/buttons/btn_turing_ansible_cluster.svg)](https://github.com/freed-dev-llc/turing-ansible-cluster)
@@ -33,20 +33,19 @@ A Terraform provider for managing Turing Pi's Baseboard Management Controller (B
 
 ## Features
 
+- **Path-form BMC API** - talks to bmcd hive 2.59.0 (`GET /api/bmc/about`, `POST /api/bmc/power`, and the rest of `/api/bmc`)
 - **Power Management** - Control power state of individual compute nodes (1-4)
-- **Firmware Flashing** - Flash firmware images to nodes with automatic resource recreation
-- **BMC Firmware Upgrade** - Upgrade BMC firmware with file upload or local file support
+- **Firmware Flashing** - Flash firmware images to nodes from a URL, a local file, or the SD card
+- **BMC Firmware** - Catalogue install from a named source, or local `.tpu` upload
+- **Board settings** - Hostname, NTP, cooling, config export/apply, backup
+- **Access and TLS** - Password, SSH keys, client CA, certificate, ACME
+- **Network** - Address and switch apply with confirm/revert, plus QoS
 - **BMC Reboot & Reload** - Trigger BMC reboot or daemon reload with readiness monitoring
 - **UART Access** - Read and write to node serial consoles for boot monitoring and command execution
-- **Boot Verification** - Monitor UART output with configurable patterns to verify successful boot
 - **USB Routing** - Configure USB routing between nodes and USB-A connector or BMC
-- **USB Boot Mode** - Enable USB boot mode for CM4 provisioning and MSD access
-- **Network Reset** - Trigger network switch reset for recovery after configuration changes
-- **Storage Monitoring** - Query SD card storage capacity and usage
-- **Talos Linux Support** - Built-in boot detection for Talos Linux clusters
 - **TLS Flexibility** - Skip certificate verification for self-signed or expired BMC certificates
 - **Environment Variables** - Configure provider via environment variables for CI/CD pipelines
-- **Transient Failure Retry** - reads and idempotent BMC calls (power, reload, authenticate) retry connection errors and 502/503/504 responses with exponential backoff; mutations that are unsafe to repeat (flash, reset, firmware) get a single attempt
+- **Transient Failure Retry** - reads and idempotent BMC calls (power, reload, authenticate) retry connection errors and 502/503/504 responses with exponential backoff; other mutations get a single attempt
 
 See [TODO.md](TODO.md) for planned features, upcoming milestones, and what shipped in each release.
 
@@ -76,12 +75,12 @@ The modules repository includes helper scripts for cluster lifecycle management:
 | [`k3s-wipe.sh`](https://github.com/freed-dev-llc/terraform-turingpi-modules/blob/main/scripts/k3s-wipe.sh) | Wipe K3s cluster (NVMe + eMMC) and shutdown nodes |
 | [`find-armbian-image.sh`](https://github.com/freed-dev-llc/terraform-turingpi-modules/blob/main/scripts/find-armbian-image.sh) | Find Armbian images and generate autoconfig files |
 
-> **Note:** The `turingpi_k3s_cluster` and `turingpi_talos_cluster` resources are deprecated and will be removed in v2.0.0. See the [Migration Guide](docs/MIGRATION.md) for upgrade instructions.
+> **v2.0.0** removed `turingpi_k3s_cluster` and `turingpi_talos_cluster`. See the [Migration Guide](docs/MIGRATION.md).
 
 ## Documentation
 
 - **[Architecture](docs/ARCHITECTURE.md)** - System diagrams, data flows, and component interactions
-- **[Migration Guide](docs/MIGRATION.md)** - Migrate from deprecated cluster resources
+- **[Migration Guide](docs/MIGRATION.md)** - Move from v1.x to v2.0.0
 - **[Terraform Registry](https://registry.terraform.io/providers/freed-dev-llc/turingpi)** - Provider documentation
 
 ## Quick Start
@@ -93,7 +92,7 @@ terraform {
   required_providers {
     turingpi = {
       source  = "freed-dev-llc/turingpi"
-      version = "~> 1.7.0"
+      version = "~> 2.0.0"
     }
   }
 }

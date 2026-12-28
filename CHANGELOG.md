@@ -9,35 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Compile, test, lint, and scan run in the Docker check image (`docker/check.Dockerfile`, `scripts/docker-run.sh`, `scripts/docker-check.sh`). Named volumes `turingpi-go-mod` and `turingpi-go-build` cache the Go module and build caches. The host is for editing, git, and Docker only.
-- The check image starts from `golang:1.26.3-bookworm` and pins Terraform 1.15.3, OpenTofu 1.12.0, golangci-lint v2.6.2, gosec v2.22.11, TFLint v0.59.1, terraform-docs v0.20.0, and Trivy 0.77.0.
-- Makefile targets run through the check image. `CURRENT_VERSION` no longer uses GNU `grep -oP`.
-- Go 1.27.5, Terraform 1.17.3, OpenTofu 1.13.13, golangci-lint v2.16.0, gosec v2.31.0, TFLint v0.66.0, terraform-docs v0.25.1.
-
-### Fixed
-
-- The HTTP client lives on `ProviderConfig` instead of a process-wide mutable default.
-- `authenticate` reports a `json.Marshal` failure. BMC response bodies are read through `responseBody`.
-- Flash and boot progress use the Terraform logger instead of `fmt.Printf`.
-- SSH host-key checking fails closed when enabled. gosec path and permission findings in the cluster helpers are cleaned.
-- golangci-lint enables `bodyclose`, `errorlint`, and `gosec`.
-- README provider pin is `~> 1.7.0`.
-- Durable resources that lacked import now have it (`turingpi_node`, `turingpi_usb_boot`, `turingpi_bmc_firmware`, `turingpi_talos_cluster`). `turingpi_node` is deprecated in favour of composing `turingpi_power` and `turingpi_flash`. `turingpi_bmc_firmware` Read refreshes the BMC firmware version.
-- Add a path-form BMC client for hive 2.59.0. Success is bare JSON or `204`. Refusals are `application/problem+json`. Login failure is 401. `ProviderConfig` holds the client. Logout is `POST /api/bmc/logout`.
+- Compile, test, lint, and scan run in the Docker check image (`docker/check.Dockerfile`, `scripts/docker-run.sh`). The host is for editing, git, and Docker only.
+- Go 1.27.5, Terraform 1.17.3, OpenTofu 1.13.13, and the lint/scan tools used by CI are current.
+- The HTTP client lives on `ProviderConfig`. Authenticate reports a `json.Marshal` failure. BMC progress uses the Terraform logger instead of `fmt.Printf`.
+- Durable resources that lacked import now have it (`turingpi_node`, `turingpi_usb_boot`, `turingpi_bmc_firmware`). `turingpi_node` is deprecated in favour of composing `turingpi_power` and `turingpi_flash`.
+- **v2.0.0** talks only to bmcd hive 2.59.0 path-form `/api/bmc`. Success is bare JSON or `204`. Refusals are `application/problem+json`. Login failure is 401.
 - Existing BMC resources and data sources use the path-form successors. Flash, local firmware upload, flash progress, and UART stay on the hive operations that have no path form, using POST where hive requires it.
-- Retry allowlist now covers GET, authenticate, and the idempotent path-form POSTs for power and reload.
-- Add resources and data sources for the remaining hive 2.59.0 operations: access, TLS, firmware catalogue, network confirm, NTP, cooling, hostname, storage, SSH keys, backup, and related board settings.
-- Remove `turingpi_k3s_cluster`, `turingpi_talos_cluster`, and the Helm, SSH, and Kubernetes dependencies they used.
+- `turingpi_flash` can write a node image from the SD card (`firmware_sdcard`).
+- README provider pin is `~> 2.0.0`.
+
+### Added
+
+- Data sources: `health`, `nodes`, `storage`, `access`, `config`, `hostname`, `thermal`, `network`, `sdcard_files`, firmware catalogue, network address/switch/QoS, `ntp`, `cooling`, TLS, SSH keys.
+- Resources: `hostname`, `config`, `ntp`, `cooling`, `password`, `ssh_keys`, `client_ca`, `tls_certificate`, `tls_acme`, `backup`, `storage_repair`, `sdcard_format`, `usb_node1`, `firmware`, `firmware_sources`, `network_address`, `network_switch`, `network_switch_qos`.
+
+### Removed
+
+- `turingpi_k3s_cluster`, `turingpi_talos_cluster`, and the Helm, SSH, and Kubernetes dependencies they used.
+- Legacy `?opt=&type=` calls that have a path-form successor.
+- Stock and upstream firmware support.
 
 ### Dependencies
 
-- `go` 1.26.3 → 1.27.5
-- `github.com/hashicorp/terraform-plugin-sdk/v2` v2.40.1 → v2.41.1
-- `helm.sh/helm/v4` v4.3.2 → v4.3.3
-- `golang.org/x/crypto` v0.59.0 → v0.62.0
-- `k8s.io/client-go` stays at v0.37.2, the version Helm 4.3.3 requires
-- GitHub Actions: golangci-lint-action v10.0.0, Terraform 1.17.3, OpenTofu 1.13.13, gosec v2.31.0, terraform-docs v0.25.1, TFLint v0.66.0
-- pre-commit: pre-commit-hooks v6.0.0, golangci-lint v2.16.0, pre-commit-terraform v1.110.0, conventional-pre-commit v4.5.0
+- Stage 1 bumped Go modules, GitHub Actions, and pre-commit pins, including `terraform-plugin-sdk/v2` v2.41.1.
+- v2 drops Helm, `k8s.io/client-go`, `golang.org/x/crypto`, and `gopkg.in/yaml.v3`.
 
 ## [1.7.2] - 2026-08-07
 

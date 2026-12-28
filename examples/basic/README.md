@@ -33,14 +33,14 @@ terraform apply
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | ~> 2.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | ~> 2.0.0 |
 
 ## Modules
 
@@ -49,7 +49,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [turingpi_power.node1](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/power) | resource |
 | [turingpi_power.node2](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/power) | resource |
 
@@ -72,12 +72,12 @@ No outputs.
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | ~> 2.0.0 |
 
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | ~> 2.0.0 |
 <!-- END_TF_DOCS -->

@@ -35,18 +35,6 @@ func hiveJSON(w http.ResponseWriter, v interface{}) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func hiveAbout() aboutDocument {
-	return aboutDocument{
-		API:         "1.0.0",
-		Version:     "2.59.0",
-		BmcdVersion: "2.59.0",
-		Buildroot:   "2025.02",
-		Buildtime:   "2024-01-15T10:30:00Z",
-		Hostname:    "turingpi",
-		Kernel:      "6.18.67",
-	}
-}
-
 func hivePower(n1, n2, n3, n4 string) []nodePower {
 	return []nodePower{{Node1: n1, Node2: n2, Node3: n3, Node4: n4}}
 }

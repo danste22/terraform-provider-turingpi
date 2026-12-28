@@ -1,240 +1,73 @@
-# Migration Guide: Cluster Resources to Terraform Modules
+# Migration Guide: v1.x to v2.0.0
 
-This guide helps you migrate from the deprecated `turingpi_k3s_cluster` and `turingpi_talos_cluster` resources to the new [terraform-turingpi-modules](https://github.com/freed-dev-llc/terraform-turingpi-modules) repository.
+v2.0.0 talks only to the path-form BMC API of bmcd hive 2.59.0. It also removes the cluster resources.
 
-## Why Migrate?
+## Provider pin
 
-The monolithic cluster resources are being replaced with composable Terraform modules that:
-
-- **Use native providers**: The Talos module uses the official [Talos Terraform Provider](https://registry.terraform.io/providers/siderolabs/talos/latest) instead of wrapping `talosctl` commands
-- **Better separation of concerns**: Cluster deployment, MetalLB, and Ingress are separate modules you can use independently
-- **More flexibility**: Mix and match addons, use different versions, apply custom configurations
-- **Easier maintenance**: Each module can be updated independently
-
-## Timeline
-
-| Version | Status |
-|---------|--------|
-| v1.x | Deprecated cluster resources available with warnings |
-| v2.0.0 | Cluster resources removed |
-
-## Migration Steps
-
-### Step 1: Export Current State
-
-Before migrating, export your cluster's sensitive data:
-
-```bash
-# For Talos clusters
-terraform output -raw kubeconfig > kubeconfig.bak
-terraform output -raw talosconfig > talosconfig.bak
-terraform output -raw secrets_yaml > secrets.yaml.bak
-
-# For K3s clusters
-terraform output -raw kubeconfig > kubeconfig.bak
+```hcl
+terraform {
+  required_providers {
+    turingpi = {
+      source  = "freed-dev-llc/turingpi"
+      version = "~> 2.0.0"
+    }
+  }
+}
 ```
 
-### Step 2: Remove Old Resources from State
+## BMC firmware
 
-Remove the deprecated resource from Terraform state without destroying the actual cluster:
+The provider requires a board running this fork's firmware with bmcd 2.59.0. Stock and upstream firmware are not supported.
+
+Legacy `GET /api/bmc?opt=&type=` calls remain only where hive has no path-form successor:
+
+- Node flash and local BMC firmware upload: `POST /api/bmc` with `opt=set&type=flash|firmware`, then `POST /api/bmc/upload/{handle}`
+- Flash progress: `GET /api/bmc?opt=get&type=flash`
+- UART buffer read and write: `type=uart`
+
+Every other BMC call uses a path such as `GET /api/bmc/about` or `POST /api/bmc/power`. Success is bare JSON or `204`. A refusal is `application/problem+json`. Login failure is HTTP 401.
+
+## Cluster resources
+
+`turingpi_k3s_cluster` and `turingpi_talos_cluster` are gone, together with the Helm, SSH, and Kubernetes helpers they used.
+
+Remove those resources from configuration and state. Cluster bring-up belongs in a separate module that talks to the nodes after this provider has powered and flashed them.
 
 ```bash
-# For Talos
 terraform state rm turingpi_talos_cluster.cluster
-
-# For K3s
 terraform state rm turingpi_k3s_cluster.cluster
 ```
 
-### Step 3: Update Your Terraform Configuration
+## Firmware upgrade
 
-Replace the deprecated resource with the new modules.
+`turingpi_bmc_firmware` still uploads a local `.tpu` (or a file already on the BMC). Catalogue installs use the new resources:
 
-#### Talos Migration
+- `turingpi_firmware_sources` writes the source list
+- `turingpi_firmware` stages a version from a source (`POST /api/bmc/firmware/install`)
+- data sources `turingpi_firmware_available`, `turingpi_firmware_check`, and `turingpi_firmware_slots` read the catalogue
 
-**Before (deprecated):**
+## Network address and switch
 
-```hcl
-resource "turingpi_talos_cluster" "cluster" {
-  name             = "my-cluster"
-  cluster_endpoint = "https://10.10.88.73:6443"
+`turingpi_network_address` and `turingpi_network_switch` PUT a change, then confirm it on the same client path. If confirm fails, the provider reverts. Apply from a host that can still reach the board after the change. If the confirm window expires, the board puts the old configuration back.
 
-  control_plane {
-    host     = "10.10.88.73"
-    hostname = "turing-cp1"
-  }
+## Secrets
 
-  worker {
-    host     = "10.10.88.74"
-    hostname = "turing-w1"
-  }
+Passwords, private keys, ACME HMAC keys, client CA PEMs, backup archives, and pending network confirm tokens are sensitive. The BMC never returns passwords or private keys, so Read does not put them back into state.
 
-  worker {
-    host     = "10.10.88.75"
-    hostname = "turing-w2"
-  }
+## Site notes
 
-  metallb {
-    enabled  = true
-    ip_range = "10.10.88.80-10.10.88.89"
-  }
+The public API pages and hive 2.59.0 disagree in these places. Hive wins.
 
-  ingress {
-    enabled = true
-    ip      = "10.10.88.80"
-  }
+- [API overview](https://turingpi.xyz/reference/api/) still says it was rendered from bmcd 2.34.0. [Every operation](https://turingpi.xyz/reference/api/operations/) says 2.58.0. Hive is 2.59.0.
+- The overview still says requests from the board skip authentication. Hive requires a token; on-board `tpi` uses the local token.
+- OpenAPI text for some node parameters says 1-4. Hive `get_node_param` is 0-indexed (`0..3`). The provider continues to accept Terraform node IDs 1-4 and sends 0-3.
 
-  kubeconfig_path = "./kubeconfig"
-}
-```
+Syslog (`GET`/`PUT /api/bmc/syslog`) is not on hive 2.59.0, so this provider does not implement it.
 
-**After (new modules):**
+## Out of Terraform
 
-```hcl
-# Deploy Talos cluster using the modules repo
-module "cluster" {
-  source  = "freed-dev-llc/modules/turingpi//modules/talos-cluster"
-  version = "~> 1.4"
+These hive operations are not Terraform objects:
 
-  cluster_name     = "my-cluster"
-  cluster_endpoint = "https://10.10.88.73:6443"
-
-  control_plane = [
-    { host = "10.10.88.73", hostname = "turing-cp1" }
-  ]
-
-  workers = [
-    { host = "10.10.88.74", hostname = "turing-w1" },
-    { host = "10.10.88.75", hostname = "turing-w2" }
-  ]
-
-  kubeconfig_path = "./kubeconfig"
-}
-
-# Configure providers for addons
-provider "helm" {
-  kubernetes {
-    config_path = module.cluster.kubeconfig_path
-  }
-}
-
-provider "kubectl" {
-  config_path = module.cluster.kubeconfig_path
-}
-
-# Deploy MetalLB separately
-module "metallb" {
-  source     = "freed-dev-llc/modules/turingpi//modules/addons/metallb"
-  version    = "~> 1.4"
-  depends_on = [module.cluster]
-
-  ip_range = "10.10.88.80-10.10.88.89"
-}
-
-# Deploy Ingress-NGINX separately
-module "ingress" {
-  source     = "freed-dev-llc/modules/turingpi//modules/addons/ingress-nginx"
-  version    = "~> 1.4"
-  depends_on = [module.metallb]
-
-  loadbalancer_ip = "10.10.88.80"
-}
-```
-
-#### K3s Migration
-
-**Before (deprecated):**
-
-```hcl
-resource "turingpi_k3s_cluster" "cluster" {
-  name = "my-cluster"
-
-  control_plane {
-    host     = "10.10.88.73"
-    ssh_user = "root"
-    ssh_key  = file("~/.ssh/id_rsa")
-  }
-
-  worker {
-    host     = "10.10.88.74"
-    ssh_user = "root"
-    ssh_key  = file("~/.ssh/id_rsa")
-  }
-
-  metallb {
-    enabled  = true
-    ip_range = "10.10.88.80-10.10.88.89"
-  }
-}
-```
-
-**After (new modules):**
-
-For K3s, you'll need to use a community K3s Terraform module or manage the cluster manually. The terraform-turingpi-modules focuses on Talos as the recommended distribution.
-
-### Step 4: Import Existing Cluster (Optional)
-
-If you want to manage an existing cluster with the new modules, you may need to import state. The Talos provider supports importing existing clusters:
-
-```bash
-# Import machine secrets (you'll need the secrets from your backup)
-terraform import module.cluster.talos_machine_secrets.this <cluster-name>
-```
-
-### Step 5: Apply Changes
-
-Run Terraform to verify the configuration:
-
-```bash
-terraform init
-terraform plan
-terraform apply
-```
-
-## Key Differences
-
-| Feature | Old Resource | New Modules |
-|---------|--------------|-------------|
-| Talos operations | Wraps `talosctl` CLI | Native Talos provider |
-| Addons | Built into resource | Separate modules |
-| Configuration | Single resource | Composable modules |
-| State management | Monolithic | Per-module |
-| Customization | Limited | Full Helm values support |
-
-## Troubleshooting
-
-### "Resource not found" after state removal
-
-This is expected. The cluster still exists but Terraform no longer manages it. After adding the new modules, run `terraform plan` to see what changes would be applied.
-
-### Addon conflicts
-
-If you're getting errors about existing MetalLB or Ingress resources, you may need to clean up the existing installations first:
-
-```bash
-kubectl delete namespace metallb-system
-kubectl delete namespace ingress-nginx
-```
-
-Then apply your Terraform configuration.
-
-### Provider authentication issues
-
-Ensure your providers are configured correctly:
-
-```hcl
-provider "helm" {
-  kubernetes {
-    config_path = "./kubeconfig"
-  }
-}
-
-provider "kubectl" {
-  config_path = "./kubeconfig"
-}
-```
-
-## Questions?
-
-- Open an issue: https://github.com/freed-dev-llc/terraform-turingpi-modules/issues
-- Review examples: https://github.com/freed-dev-llc/terraform-turingpi-modules/tree/main/examples
+- `GET /api/bmc/openapi.json`
+- the serial websocket (`/api/bmc/serial/ws`)
+- `/metrics` on its own listener

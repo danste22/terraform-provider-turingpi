@@ -37,14 +37,14 @@ terraform apply -var="firmware_url=https://example.local/firmware.img"
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | ~> 2.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | ~> 2.0.0 |
 
 ## Modules
 
@@ -53,14 +53,14 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [turingpi_flash.node1](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/flash) | resource |
 | [turingpi_flash.node2](https://registry.terraform.io/providers/freed-dev-llc/turingpi/latest/docs/resources/flash) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_firmware_url"></a> [firmware\_url](#input\_firmware\_url) | HTTPS URL the BMC will pull the firmware image from | `string` | n/a | yes |
 
 ## Outputs
@@ -70,7 +70,7 @@ No outputs.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_firmware_url"></a> [firmware\_url](#input\_firmware\_url) | HTTPS URL the BMC will pull the firmware image from | `string` | n/a | yes |
 
 ## Outputs
@@ -80,12 +80,12 @@ No outputs.
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="provider_turingpi"></a> [turingpi](#provider\_turingpi) | ~> 2.0.0 |
 
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | >= 1.6.0 |
+| ---- | ------- |
+| <a name="requirement_turingpi"></a> [turingpi](#requirement\_turingpi) | ~> 2.0.0 |
 <!-- END_TF_DOCS -->

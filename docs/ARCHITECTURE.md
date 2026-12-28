@@ -391,13 +391,32 @@ sequenceDiagram
 
 ## API Endpoints Reference
 
+v2 talks to bmcd hive 2.59.0 path form. Success is bare JSON or `204`. A refusal is `application/problem+json`.
+
 | Endpoint | Method | Purpose | Auth |
 |----------|--------|---------|------|
 | `/api/bmc/authenticate` | POST | Get bearer token | None |
-| `/api/bmc?opt=get&type=uart&node={id}` | GET | Read UART output | Bearer |
-| `/api/bmc?opt=set&type=power&node{id}={0\|1}` | GET | Power control (1-indexed node, e.g. `node1=1`) | Bearer |
-| `/api/bmc?opt=set&type=flash&node={id}&file={url}` | GET | Initiate flash (0-indexed node) | Bearer |
-| `/api/bmc/upload/{handle}` | POST | Upload firmware body (streaming flash only) | Bearer |
+| `/api/bmc/about` | GET | Firmware, daemon, kernel, board identity | Bearer |
+| `/api/bmc/info` | GET | Storage and interfaces | Bearer |
+| `/api/bmc/power` | GET, POST | Read or set node power | Bearer |
+| `/api/bmc/reset` | POST | Restart one node | Bearer |
+| `/api/bmc/usb` | GET, POST | Read or set USB routing | Bearer |
+| `/api/bmc/reboot` | POST | Reboot the BMC | Bearer |
+| `/api/bmc/reload` | POST | Restart the daemon | Bearer |
+| `/api/bmc/hostname` | GET, POST | Read or set the board name | Bearer |
+| `/api/bmc/ntp` | GET, POST | Read or replace time sources | Bearer |
+| `/api/bmc/cooling` | GET, POST | Read or set a fan step | Bearer |
+| `/api/bmc/firmware/install` | POST | Stage a catalogue firmware version | Bearer |
+| `/api/bmc/network/address` | GET, PUT | Read or apply the board address | Bearer |
+| `/api/bmc/network/switch` | GET, PUT | Read or apply the switch layout | Bearer |
+| `/api/bmc?opt=get&type=uart&node={id}` | GET | Read UART output (no path form) | Bearer |
+| `/api/bmc?opt=set&type=uart&node={id}` | POST | Write UART (no path form) | Bearer |
+| `/api/bmc?opt=set&type=flash` | POST | Initiate node flash (no path form) | Bearer |
+| `/api/bmc?opt=get&type=flash` | GET | Flash progress (no path form) | Bearer |
+| `/api/bmc?opt=set&type=firmware` | POST | Initiate local BMC firmware upload | Bearer |
+| `/api/bmc/upload/{handle}` | POST | Upload firmware or flash body | Bearer |
+
+The full hive 2.59.0 operation list is the provider surface. Syslog waits until it lands on hive.
 
 ---
 
@@ -422,30 +441,25 @@ terraform-provider-turingpi/
 │   ├── auth.go                          # Authentication logic
 │   ├── helpers.go                       # Shared API helpers
 │   ├── http_retry.go                    # Retry transport for transient BMC failures
-│   ├── cluster_helpers.go               # Cluster provisioning utilities
-│   ├── ssh_client.go                    # SSH connection management
-│   ├── helm_client.go                   # Helm chart deployment
-│   ├── k8s_client.go                    # Kubernetes manifest client
-│   ├── kubeconfig.go                    # Kubeconfig utilities
-│   ├── k3s_provisioner.go              # K3s installation logic
-│   ├── talos_provisioner.go            # Talos provisioning via talosctl
+│   ├── bmc_client.go                    # Path-form BMC client
 │   ├── data_source_about.go            # BMC version info
 │   ├── data_source_info.go             # BMC info (version, network, storage)
 │   ├── data_source_power.go            # Node power status
 │   ├── data_source_sdcard.go           # SD card storage info
 │   ├── data_source_uart.go             # UART serial output
 │   ├── data_source_usb.go             # USB routing config
-│   ├── resource_bmc_firmware.go        # BMC firmware upgrade
+│   ├── data_source_board.go            # Remaining hive read operations
+│   ├── resource_bmc_firmware.go        # Local BMC firmware upload
+│   ├── resource_firmware.go            # Catalogue firmware install
 │   ├── resource_bmc_reboot.go          # BMC reboot
 │   ├── resource_bmc_reload.go          # BMC daemon reload
 │   ├── resource_clear_usb_boot.go      # Clear USB boot status
 │   ├── resource_flash.go               # Firmware flash
-│   ├── resource_k3s_cluster.go         # K3s cluster (deprecated)
+│   ├── resource_network.go             # Address, switch, QoS
 │   ├── resource_network_reset.go       # Network switch reset
 │   ├── resource_node.go                # Combined node management
 │   ├── resource_node_to_msd.go         # USB Mass Storage mode
 │   ├── resource_power.go               # Node power control
-│   ├── resource_talos_cluster.go       # Talos cluster (deprecated)
 │   ├── resource_uart.go                # UART write
 │   ├── resource_usb.go                 # USB routing
 │   └── resource_usb_boot.go            # USB boot mode

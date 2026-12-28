@@ -171,7 +171,7 @@ func TestBackupWritesFile(t *testing.T) {
 	if diags := resourceBackupCreate(context.Background(), d, meta); diags.HasError() {
 		t.Fatalf("%v", diags)
 	}
-	got, err := os.ReadFile(path)
+	got, err := os.ReadFile(path) // #nosec G304 -- test temp file
 	if err != nil {
 		t.Fatal(err)
 	}

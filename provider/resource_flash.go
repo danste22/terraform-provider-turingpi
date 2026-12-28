@@ -67,11 +67,6 @@ func resourceFlash() *schema.Resource {
 	}
 }
 
-// flashResponse represents the BMC flash initiation response
-type flashResponse struct {
-	Handle interface{} `json:"handle"` // Can be string or number
-}
-
 // flashStatusResponse represents the BMC flash status response
 type flashStatusResponse struct {
 	Transferring json.RawMessage `json:"Transferring,omitempty"`

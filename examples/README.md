@@ -20,8 +20,7 @@ export TURINGPI_ENDPOINT=https://turingpi.local  # optional
 | [basic](./basic) | Simple power control for nodes |
 | [flash-firmware](./flash-firmware) | Flash firmware to nodes |
 | [full-provisioning](./full-provisioning) | Complete node management with boot verification |
-| [k3s-cluster](./k3s-cluster) | Deploy K3s Kubernetes cluster with MetalLB and Ingress |
-| [talos-cluster](./talos-cluster) | Deploy Talos Kubernetes cluster with MetalLB and Ingress |
+| [board-settings](./board-settings) | Hostname, NTP, and cooling on hive 2.59.0 |
 
 ## Running Examples
 

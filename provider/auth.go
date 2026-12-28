@@ -2,13 +2,14 @@ package provider
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 )
 
-func authenticate(client *http.Client, endpoint, username, password string) (string, error) {
+func authenticate(ctx context.Context, client *http.Client, endpoint, username, password string) (string, error) {
 	if client == nil {
 		client = HTTPClient
 	}
@@ -19,7 +20,13 @@ func authenticate(client *http.Client, endpoint, username, password string) (str
 		return "", fmt.Errorf("encoding BMC authentication request: %w", err)
 	}
 
-	resp, err := client.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(jsonData))
+	if err != nil {
+		return "", fmt.Errorf("creating BMC authentication request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("connecting to BMC at %s: %w", endpoint, err)
 	}
@@ -41,4 +48,11 @@ func authenticate(client *http.Client, endpoint, username, password string) (str
 		return "", fmt.Errorf("failed to decode authentication response: %w", err)
 	}
 	return result["id"], nil
+}
+
+func logout(ctx context.Context, client *BMCClient) error {
+	if client == nil || client.Token == "" {
+		return nil
+	}
+	return client.PostJSON(ctx, "/api/bmc/logout", nil, nil)
 }

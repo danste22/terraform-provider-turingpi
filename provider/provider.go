@@ -20,6 +20,7 @@ type ProviderConfig struct {
 	Token      string
 	Endpoint   string
 	HTTPClient *http.Client
+	BMC        *BMCClient
 }
 
 func newHTTPClient(insecure bool) *http.Client {
@@ -90,7 +91,7 @@ func Provider() *schema.Provider {
 	}
 }
 
-func configureProvider(_ context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
+func configureProvider(ctx context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
 	username := d.Get("username").(string)
 	password := d.Get("password").(string)
 	endpoint := d.Get("endpoint").(string)
@@ -99,7 +100,7 @@ func configureProvider(_ context.Context, d *schema.ResourceData) (interface{}, 
 	client := newHTTPClient(insecure)
 	HTTPClient = client
 
-	token, err := authenticate(client, endpoint, username, password)
+	token, err := authenticate(ctx, client, endpoint, username, password)
 	if err != nil {
 		return nil, diag.FromErr(err)
 	}
@@ -108,5 +109,6 @@ func configureProvider(_ context.Context, d *schema.ResourceData) (interface{}, 
 		Token:      token,
 		Endpoint:   endpoint,
 		HTTPClient: client,
+		BMC:        &BMCClient{Endpoint: endpoint, Token: token, HTTP: client},
 	}, nil
 }

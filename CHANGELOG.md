@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - golangci-lint enables `bodyclose`, `errorlint`, and `gosec`.
 - README provider pin is `~> 1.7.0`.
 - Durable resources that lacked import now have it (`turingpi_node`, `turingpi_usb_boot`, `turingpi_bmc_firmware`, `turingpi_talos_cluster`). `turingpi_node` is deprecated in favour of composing `turingpi_power` and `turingpi_flash`. `turingpi_bmc_firmware` Read refreshes the BMC firmware version.
+- Add a path-form BMC client for hive 2.59.0. Success is bare JSON or `204`. Refusals are `application/problem+json`. Login failure is 401. `ProviderConfig` holds the client. Logout is `POST /api/bmc/logout`.
 
 ### Dependencies
 

@@ -18,12 +18,12 @@ body:
     id: terraform-version
     attributes:
       label: Terraform Version
-      placeholder: "e.g. 1.15.3"
+      placeholder: "e.g. 1.17.3"
   - type: input
     id: go-version
     attributes:
       label: Go Version (if building from source)
-      placeholder: "e.g. 1.25"
+      placeholder: "e.g. 1.27"
   - type: input
     id: firmware-version
     attributes:

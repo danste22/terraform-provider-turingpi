@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compile, test, lint, and scan run in the Docker check image (`docker/check.Dockerfile`, `scripts/docker-run.sh`, `scripts/docker-check.sh`). Named volumes `turingpi-go-mod` and `turingpi-go-build` cache the Go module and build caches. The host is for editing, git, and Docker only.
 - The check image starts from `golang:1.26.3-bookworm` and pins Terraform 1.15.3, OpenTofu 1.12.0, golangci-lint v2.6.2, gosec v2.22.11, TFLint v0.59.1, terraform-docs v0.20.0, and Trivy 0.77.0.
 - Makefile targets run through the check image. `CURRENT_VERSION` no longer uses GNU `grep -oP`.
+- Go 1.27.5, Terraform 1.17.3, OpenTofu 1.13.13, golangci-lint v2.16.0, gosec v2.31.0, TFLint v0.66.0, terraform-docs v0.25.1.
+
+### Dependencies
+
+- `go` 1.26.3 → 1.27.5
+- `github.com/hashicorp/terraform-plugin-sdk/v2` v2.40.1 → v2.41.1
+- `helm.sh/helm/v4` v4.3.2 → v4.3.3
+- `golang.org/x/crypto` v0.59.0 → v0.62.0
+- `k8s.io/client-go` stays at v0.37.2, the version Helm 4.3.3 requires
+- GitHub Actions: golangci-lint-action v10.0.0, Terraform 1.17.3, OpenTofu 1.13.13, gosec v2.31.0, terraform-docs v0.25.1, TFLint v0.66.0
+- pre-commit: pre-commit-hooks v6.0.0, golangci-lint v2.16.0, pre-commit-terraform v1.110.0, conventional-pre-commit v4.5.0
 
 ## [1.7.2] - 2026-08-07
 

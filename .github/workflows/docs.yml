@@ -32,11 +32,10 @@ jobs:
           go-version-file: "go.mod"
 
       - name: Install terraform-docs
-        # Pinned to v0.20.0 — the version shipped by terraform-docs/gh-actions@v1.4.1.
         # The Docker action failed on the earlier containerized self-hosted runner because
         # workspace bind-mounts did not resolve in the host docker daemon; installing the
         # binary works on any runner.
-        run: go install github.com/terraform-docs/terraform-docs@v0.20.0
+        run: go install github.com/terraform-docs/terraform-docs@v0.25.1
 
       - name: Generate docs for examples
         run: |

@@ -94,8 +94,6 @@ func Provider() *schema.Provider {
 			"turingpi_network_address":    resourceNetworkAddress(),
 			"turingpi_network_switch":     resourceNetworkSwitch(),
 			"turingpi_network_switch_qos": resourceNetworkSwitchQoS(),
-			"turingpi_k3s_cluster":        resourceK3sCluster(),
-			"turingpi_talos_cluster":      resourceTalosCluster(),
 		},
 		DataSourcesMap: map[string]*schema.Resource{
 			"turingpi_info":                   dataSourceInfo(),

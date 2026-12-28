@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Existing BMC resources and data sources use the path-form successors. Flash, local firmware upload, flash progress, and UART stay on the hive operations that have no path form, using POST where hive requires it.
 - Retry allowlist now covers GET, authenticate, and the idempotent path-form POSTs for power and reload.
 - Add resources and data sources for the remaining hive 2.59.0 operations: access, TLS, firmware catalogue, network confirm, NTP, cooling, hostname, storage, SSH keys, backup, and related board settings.
+- Remove `turingpi_k3s_cluster`, `turingpi_talos_cluster`, and the Helm, SSH, and Kubernetes dependencies they used.
 
 ### Dependencies
 

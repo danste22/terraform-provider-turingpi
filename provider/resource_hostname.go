@@ -19,9 +19,10 @@ func resourceHostname() *schema.Resource {
 		Importer:      importPassthrough(),
 		Schema: map[string]*schema.Schema{
 			"name": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Description: "One DNS label: letters, digits, hyphens; no dots.",
+				Type:             schema.TypeString,
+				Required:         true,
+				Description:      "One DNS label: letters, digits, hyphens; no dots.",
+				ValidateDiagFunc: validateHostname,
 			},
 			"hostname": {
 				Type:        schema.TypeString,

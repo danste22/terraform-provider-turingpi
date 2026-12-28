@@ -160,50 +160,25 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 	})
 
 	// Step 1: Power off the node before flashing
-	if err := setNodePower(endpoint, token, node, false); err != nil {
+	client := bmcAPI(endpoint, token)
+	if err := setNodePower(ctx, client, node, false); err != nil {
 		return fmt.Errorf("failed to power off node before flash: %w", err)
 	}
-	time.Sleep(2 * time.Second) // Wait for node to power off
+	time.Sleep(2 * time.Second)
 
-	// Step 2: Initiate flash operation
-	// file=stream indicates we'll upload via streaming, not from local SD card
-	initURL := fmt.Sprintf("%s/api/bmc?opt=set&type=flash&node=%d&file=stream&length=%d", endpoint, apiNode, fileSize)
-
-	req, err := http.NewRequestWithContext(ctx, "GET", initURL, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create flash request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "flash")
+	query.Set("node", fmt.Sprintf("%d", apiNode))
+	query.Set("file", "stream")
+	query.Set("length", fmt.Sprintf("%d", fileSize))
+	var raw []byte
+	if err := client.LegacyPost(ctx, query, &raw); err != nil {
 		return fmt.Errorf("flash initiation failed: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("flash initiation failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	var flashResp flashResponse
-	if err := json.NewDecoder(resp.Body).Decode(&flashResp); err != nil {
-		return fmt.Errorf("failed to decode flash response: %w", err)
-	}
-
-	if flashResp.Handle == nil {
-		return fmt.Errorf("no upload handle returned from BMC")
-	}
-
-	// Handle can be string or number
-	var handleStr string
-	switch h := flashResp.Handle.(type) {
-	case string:
-		handleStr = h
-	case float64:
-		handleStr = fmt.Sprintf("%.0f", h)
-	default:
-		handleStr = fmt.Sprintf("%v", h)
+	handleStr, err := parseHandle(raw)
+	if err != nil {
+		return err
 	}
 
 	tflog.Info(ctx, "got flash upload handle", map[string]interface{}{"handle": handleStr})
@@ -244,29 +219,19 @@ func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode
 	})
 
 	// Power off the node before flashing.
-	if err := setNodePower(endpoint, token, node, false); err != nil {
+	client := bmcAPI(endpoint, token)
+	if err := setNodePower(ctx, client, node, false); err != nil {
 		return fmt.Errorf("failed to power off node before flash: %w", err)
 	}
 	time.Sleep(2 * time.Second)
 
-	// The BMC pulls firmwareURL itself; we just kick it off and poll.
-	initURL := buildURLFlashInit(endpoint, apiNode, firmwareURL)
-
-	req, err := http.NewRequestWithContext(ctx, "GET", initURL, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create URL-flash request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "flash")
+	query.Set("node", fmt.Sprintf("%d", apiNode))
+	query.Set("file", firmwareURL)
+	if err := client.LegacyPost(ctx, query, nil); err != nil {
 		return fmt.Errorf("URL-flash initiation failed: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("URL-flash initiation failed with status %d: %s", resp.StatusCode, string(body))
 	}
 	// Body is informational ("ok") — don't depend on it.
 
@@ -285,6 +250,8 @@ func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode
 func buildURLFlashInit(endpoint string, apiNode int, firmwareURL string) string {
 	return fmt.Sprintf("%s/api/bmc?opt=set&type=flash&node=%d&file=%s",
 		endpoint, apiNode, url.QueryEscape(firmwareURL))
+	// Hive requires POST for the transfer; the query string is still the
+	// parameter list. Tests of URL encoding keep this helper.
 }
 
 // pollFlashUntilDone polls /api/bmc?opt=get&type=flash every 5s until the BMC
@@ -396,31 +363,18 @@ func uploadFlashStream(ctx context.Context, endpoint, token, handle string, file
 }
 
 func getFlashStatus(ctx context.Context, endpoint, token string) (*flashStatusResponse, error) {
-	url := fmt.Sprintf("%s/api/bmc?opt=get&type=flash", endpoint)
-
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+	query := url.Values{}
+	query.Set("opt", "get")
+	query.Set("type", "flash")
+	var raw []byte
+	if err := bmcAPI(endpoint, token).LegacyGet(ctx, query, &raw); err != nil {
 		return nil, fmt.Errorf("flash status request failed: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return nil, fmt.Errorf("flash status request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
+	status, err := parseFlashStatusJSON(raw)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode flash status: %w", err)
 	}
-
-	var status flashStatusResponse
-	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	return &status, nil
+	return status, nil
 }
 
 func resourceFlashRead(_ context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

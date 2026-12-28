@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"time"
 
@@ -54,7 +53,7 @@ func resourceUARTCreate(ctx context.Context, d *schema.ResourceData, meta interf
 	node := d.Get("node").(int)
 	command := d.Get("command").(string)
 
-	if err := writeUART(config.Endpoint, config.Token, node, command); err != nil {
+	if err := writeUART(ctx, clientFromMeta(config), node, command); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to write UART: %w", err))
 	}
 
@@ -80,7 +79,7 @@ func resourceUARTUpdate(ctx context.Context, d *schema.ResourceData, meta interf
 		node := d.Get("node").(int)
 		command := d.Get("command").(string)
 
-		if err := writeUART(config.Endpoint, config.Token, node, command); err != nil {
+		if err := writeUART(ctx, clientFromMeta(config), node, command); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to write UART: %w", err))
 		}
 
@@ -101,29 +100,14 @@ func resourceUARTDelete(ctx context.Context, d *schema.ResourceData, meta interf
 }
 
 // writeUART sends a command to a node's UART
-func writeUART(endpoint, token string, node int, command string) error {
-	// API uses 0-indexed nodes
-	apiNode := node - 1
-	// URL-encode the command
-	encodedCmd := url.QueryEscape(command)
-	apiURL := fmt.Sprintf("%s/api/bmc?opt=set&type=uart&node=%d&cmd=%s", endpoint, apiNode, encodedCmd)
-
-	req, err := http.NewRequest("GET", apiURL, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func writeUART(ctx context.Context, client *BMCClient, node int, command string) error {
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "uart")
+	query.Set("node", fmt.Sprintf("%d", node-1))
+	query.Set("cmd", command)
+	if err := client.LegacyPost(ctx, query, nil); err != nil {
 		return fmt.Errorf("UART write request for node %d failed: %w", node, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("UART write request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }

@@ -152,7 +152,7 @@ func applyNode(ctx context.Context, d *schema.ResourceData, config *ProviderConf
 		needPower = false // flashing already left the node powered off
 	}
 	if needPower {
-		if err := setPowerState(config.Endpoint, config.Token, node, powerState); err != nil {
+		if err := setPowerState(ctx, clientFromMeta(config), node, powerState); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to set power state for node %d: %w", node, err))
 		}
 	}
@@ -199,7 +199,7 @@ func resourceNodeStatus(_ context.Context, d *schema.ResourceData, meta interfac
 func resourceNodeDelete(_ context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
-	if err := setPowerState(config.Endpoint, config.Token, node, "off"); err != nil {
+	if err := setPowerState(context.Background(), clientFromMeta(config), node, "off"); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to power off node %d on delete: %w", node, err))
 	}
 	return nil

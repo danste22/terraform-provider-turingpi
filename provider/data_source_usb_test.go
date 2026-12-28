@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -75,15 +74,7 @@ func TestDataSourceUSB_HasReadFunction(t *testing.T) {
 
 func TestDataSourceUSBRead_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Host"},
-				{"node", float64(0)},
-				{"route", "USB-A"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Host", "Node 1", "USB-A"))
 	}))
 	defer server.Close()
 
@@ -119,15 +110,7 @@ func TestDataSourceUSBRead_Success(t *testing.T) {
 
 func TestDataSourceUSBRead_DeviceMode(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Device"},
-				{"node", float64(1)},
-				{"route", "BMC"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Device", "Node 2", "BMC"))
 	}))
 	defer server.Close()
 
@@ -169,15 +152,7 @@ func TestDataSourceUSBRead_AllNodes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(strconv.Itoa(tt.expectedNode), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				response := map[string]interface{}{
-					"response": [][]interface{}{
-						{"mode", "Host"},
-						{"node", tt.apiNode},
-						{"route", "USB-A"},
-					},
-				}
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(response)
+				hiveJSON(w, hiveUSB("Host", "Node "+strconv.Itoa(tt.expectedNode), "USB-A"))
 			}))
 			defer server.Close()
 
@@ -226,15 +201,7 @@ func TestDataSourceUSBRead_AuthHeader(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		capturedAuth = r.Header.Get("Authorization")
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Host"},
-				{"node", float64(0)},
-				{"route", "USB-A"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Host", "Node 1", "USB-A"))
 	}))
 	defer server.Close()
 

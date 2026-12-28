@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -89,22 +88,11 @@ func TestResourceBMCReloadCreate_Success(t *testing.T) {
 	requestCount := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestCount++
-		query := r.URL.Query()
-
-		switch query.Get("type") {
-		case "reload":
-			response := map[string]interface{}{
-				"response": []interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
-		case "about":
-			// Health check endpoint
-			response := map[string]interface{}{
-				"response": [][]interface{}{
-					{"api", "1.0"},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		switch r.URL.Path {
+		case "/api/bmc/reload":
+			w.WriteHeader(http.StatusNoContent)
+		case "/api/bmc/about":
+			hiveJSON(w, aboutDocument{API: "1.0"})
 		default:
 			w.WriteHeader(http.StatusBadRequest)
 		}
@@ -173,10 +161,7 @@ func TestResourceBMCReloadRead(t *testing.T) {
 
 func TestResourceBMCReloadUpdate_TriggersChanged(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
@@ -224,22 +209,14 @@ func TestReloadBMCDaemon_Success(t *testing.T) {
 			t.Errorf("expected Authorization 'Bearer test-token', got '%s'", auth)
 		}
 
-		query := r.URL.Query()
-		if query.Get("type") != "reload" {
-			t.Errorf("expected type 'reload', got '%s'", query.Get("type"))
+		if r.URL.Path != "/api/bmc/reload" {
+			t.Errorf("expected /api/bmc/reload, got '%s'", r.URL.Path)
 		}
-		if query.Get("opt") != "set" {
-			t.Errorf("expected opt 'set', got '%s'", query.Get("opt"))
-		}
-
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
-	err := reloadBMCDaemon(server.URL, "test-token")
+	err := reloadBMCDaemonEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -252,7 +229,7 @@ func TestReloadBMCDaemon_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := reloadBMCDaemon(server.URL, "test-token")
+	err := reloadBMCDaemonEP(server.URL, "test-token")
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

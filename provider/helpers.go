@@ -34,7 +34,7 @@ func authHint(statusCode int) string {
 // checkPowerStatus returns "on" or "off" for the given 1-indexed node by
 // querying the BMC power endpoint.
 func checkPowerStatus(endpoint, token string, node int) (string, error) {
-	status, err := getPowerStatus(endpoint, token)
+	status, err := getPowerStatus(context.Background(), bmcAPI(endpoint, token))
 	if err != nil {
 		return "", fmt.Errorf("failed to read power status for node %d: %w", node, err)
 	}
@@ -45,34 +45,20 @@ func checkPowerStatus(endpoint, token string, node int) (string, error) {
 }
 
 func checkBootStatus(ctx context.Context, endpoint string, node int, timeout int, token string, pattern string) (bool, error) {
-	url := fmt.Sprintf("%s/api/bmc?opt=get&type=uart&node=%d", endpoint, node)
-
 	deadline := time.Now().Add(time.Duration(timeout) * time.Second)
+	client := bmcAPI(endpoint, token)
 
 	for time.Now().Before(deadline) {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
 
-		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-		if err != nil {
-			return false, fmt.Errorf("failed to create UART request: %w", err)
-		}
-
-		req.Header.Set("Authorization", "Bearer "+token)
-		resp, err := HTTPClient.Do(req)
+		output, err := readUARTWithClient(ctx, client, node, "utf8")
 		if err != nil {
 			return false, fmt.Errorf("UART request failed: %w", err)
 		}
 
-		defer func() { _ = resp.Body.Close() }()
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return false, fmt.Errorf("failed to read UART response: %w", err)
-		}
-
-		// Check for configured boot pattern in UART output
-		if strings.Contains(string(body), pattern) {
+		if strings.Contains(output, pattern) {
 			tflog.Info(ctx, "node booted successfully", map[string]interface{}{
 				"node":    node,
 				"pattern": pattern,

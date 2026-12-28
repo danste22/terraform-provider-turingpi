@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -67,155 +66,43 @@ func TestResourceBMCFirmwareSchema(t *testing.T) {
 	}
 }
 
-func TestExtractHandle(t *testing.T) {
-	tests := []struct {
-		name     string
-		response firmwareInitResponse
-		want     string
-	}{
-		{
-			name: "valid handle",
-			response: firmwareInitResponse{
-				Response: [][]interface{}{
-					{"handle", "abc123"},
-				},
-			},
-			want: "abc123",
-		},
-		{
-			name: "empty response",
-			response: firmwareInitResponse{
-				Response: [][]interface{}{},
-			},
-			want: "",
-		},
-		{
-			name: "no handle key",
-			response: firmwareInitResponse{
-				Response: [][]interface{}{
-					{"status", "ok"},
-				},
-			},
-			want: "",
-		},
-		{
-			name: "handle with other fields",
-			response: firmwareInitResponse{
-				Response: [][]interface{}{
-					{"status", "ok"},
-					{"handle", "xyz789"},
-					{"length", float64(1024)},
-				},
-			},
-			want: "xyz789",
-		},
+func TestParseHandle(t *testing.T) {
+	got, err := parseHandle([]byte(`{"handle":"abc123"}`))
+	if err != nil || got != "abc123" {
+		t.Fatalf("parseHandle string = %q, %v", got, err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := extractHandle(tt.response)
-			if got != tt.want {
-				t.Errorf("extractHandle() = %v, want %v", got, tt.want)
-			}
-		})
+	got, err = parseHandle([]byte(`{"handle":42}`))
+	if err != nil || got != "42" {
+		t.Fatalf("parseHandle number = %q, %v", got, err)
+	}
+	if _, err := parseHandle([]byte(`{"status":"ok"}`)); err == nil {
+		t.Fatal("expected error when no handle is present")
 	}
 }
 
-func TestExtractFlashStatus(t *testing.T) {
-	tests := []struct {
-		name     string
-		response *flashProgressResponse
-		want     string
-	}{
-		{
-			name: "done status",
-			response: &flashProgressResponse{
-				Response: [][]interface{}{
-					{"status", "done"},
-				},
-			},
-			want: "done",
-		},
-		{
-			name: "in progress",
-			response: &flashProgressResponse{
-				Response: [][]interface{}{
-					{"status", "flashing"},
-					{"progress", float64(50)},
-				},
-			},
-			want: "flashing",
-		},
-		{
-			name: "error status",
-			response: &flashProgressResponse{
-				Response: [][]interface{}{
-					{"status", "error"},
-					{"message", "failed to write"},
-				},
-			},
-			want: "error",
-		},
-		{
-			name: "empty response",
-			response: &flashProgressResponse{
-				Response: [][]interface{}{},
-			},
-			want: "",
-		},
+func TestParseFlashStatusJSON(t *testing.T) {
+	done := []interface{}{}
+	status, err := parseFlashStatusJSON([]byte(`{"Done":[]}`))
+	if err != nil || status.Done == nil {
+		t.Fatalf("done status: %#v %v", status, err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := extractFlashStatus(tt.response)
-			if got != tt.want {
-				t.Errorf("extractFlashStatus() = %v, want %v", got, tt.want)
-			}
-		})
+	_ = done
+	errMsg := "failed to write"
+	status, err = parseFlashStatusJSON([]byte(`{"Error":"failed to write"}`))
+	if err != nil || status.Error == nil || *status.Error != errMsg {
+		t.Fatalf("error status: %#v %v", status, err)
 	}
 }
 
 func TestExtractFirmwareVersion(t *testing.T) {
-	tests := []struct {
-		name         string
-		responseData interface{}
-		want         string
-	}{
-		{
-			name: "valid firmware version",
-			responseData: [][]interface{}{
-				{"api", "1.0"},
-				{"firmware", "2.0.5"},
-				{"buildroot", "2023.02"},
-			},
-			want: "2.0.5",
-		},
-		{
-			name: "no firmware field",
-			responseData: [][]interface{}{
-				{"api", "1.0"},
-				{"buildroot", "2023.02"},
-			},
-			want: "",
-		},
-		{
-			name:         "empty response",
-			responseData: [][]interface{}{},
-			want:         "",
-		},
+	if got := extractFirmwareVersion(&aboutDocument{Version: "2.59.0"}); got != "2.59.0" {
+		t.Errorf("extractFirmwareVersion() = %v", got)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			jsonData, _ := json.Marshal(tt.responseData)
-			response := &bmcAboutResponse{
-				Response: json.RawMessage(jsonData),
-			}
-			got := extractFirmwareVersion(response)
-			if got != tt.want {
-				t.Errorf("extractFirmwareVersion() = %v, want %v", got, tt.want)
-			}
-		})
+	if got := extractFirmwareVersion(&aboutDocument{}); got != "" {
+		t.Errorf("empty version = %q", got)
+	}
+	if got := extractFirmwareVersion(nil); got != "" {
+		t.Errorf("nil about = %q", got)
 	}
 }
 
@@ -231,8 +118,8 @@ func TestInitBMCLocalFirmwareUpgrade(t *testing.T) {
 		if !strings.Contains(r.URL.String(), "local") {
 			t.Errorf("expected local in URL: %s", r.URL.String())
 		}
-		if !strings.Contains(r.URL.String(), "file=/tmp/firmware.bin") {
-			t.Errorf("expected file path in URL: %s", r.URL.String())
+		if requestParams(r).Get("file") != "/tmp/firmware.bin" {
+			t.Errorf("expected file path /tmp/firmware.bin, got %s", requestParams(r).Get("file"))
 		}
 
 		auth := r.Header.Get("Authorization")
@@ -241,7 +128,7 @@ func TestInitBMCLocalFirmwareUpgrade(t *testing.T) {
 		}
 
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"response":[["handle","abc123"]]}`))
+		_, _ = w.Write([]byte(`{"handle":"abc123"}`))
 	}))
 	defer server.Close()
 
@@ -249,7 +136,7 @@ func TestInitBMCLocalFirmwareUpgrade(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	handle, err := initBMCLocalFirmwareUpgrade(server.URL, "test-token", "/tmp/firmware.bin")
+	handle, err := initBMCLocalFirmwareUpgradeEP(server.URL, "test-token", "/tmp/firmware.bin")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -261,7 +148,7 @@ func TestInitBMCLocalFirmwareUpgrade(t *testing.T) {
 func TestInitBMCLocalFirmwareUpgrade_NoHandle(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"response":[["status","ok"]]}`))
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	}))
 	defer server.Close()
 
@@ -269,12 +156,12 @@ func TestInitBMCLocalFirmwareUpgrade_NoHandle(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	_, err := initBMCLocalFirmwareUpgrade(server.URL, "test-token", "/tmp/firmware.bin")
+	_, err := initBMCLocalFirmwareUpgradeEP(server.URL, "test-token", "/tmp/firmware.bin")
 	if err == nil {
 		t.Error("expected error when no handle returned")
 	}
-	if !strings.Contains(err.Error(), "no handle") {
-		t.Errorf("expected 'no handle' error, got: %v", err)
+	if !strings.Contains(err.Error(), "no upload handle") {
+		t.Errorf("expected 'no upload handle' error, got: %v", err)
 	}
 }
 
@@ -288,7 +175,7 @@ func TestGetFlashProgress(t *testing.T) {
 		}
 
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"response":[["status","done"],["progress",100]]}`))
+		_, _ = w.Write([]byte(`{"Done":[]}`))
 	}))
 	defer server.Close()
 
@@ -296,14 +183,12 @@ func TestGetFlashProgress(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	progress, err := getFlashProgress(server.URL, "test-token")
+	progress, err := getFlashProgressEP(server.URL, "test-token")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
-
-	status := extractFlashStatus(progress)
-	if status != "done" {
-		t.Errorf("expected status done, got %s", status)
+	if progress.Done == nil {
+		t.Errorf("expected Done status, got %#v", progress)
 	}
 }
 
@@ -324,7 +209,7 @@ func TestCancelFirmwareUpload(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	err := cancelFirmwareUpload(server.URL, "test-token", "test-handle")
+	err := cancelFirmwareUploadEP(server.URL, "test-token", "test-handle")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -370,7 +255,7 @@ func TestUploadFirmwareData(t *testing.T) {
 	}
 	defer func() { _ = file.Close() }()
 
-	err = uploadFirmwareData(server.URL, "test-token", "test-handle", file, tmpFile)
+	err = uploadFirmwareDataEP(server.URL, "test-token", "test-handle", file, tmpFile)
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -386,23 +271,22 @@ func TestResourceBMCFirmwareCRUD(t *testing.T) {
 		requestCount++
 
 		// About endpoint
-		if strings.Contains(r.URL.String(), "type=about") {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["api","1.0"],["firmware","2.0.5"]]}`))
+		if r.URL.Path == "/api/bmc/about" {
+			hiveJSON(w, aboutDocument{API: "1.0", Version: "2.0.5"})
 			return
 		}
 
 		// Firmware init endpoint
 		if strings.Contains(r.URL.String(), "type=firmware") && strings.Contains(r.URL.String(), "opt=set") {
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["handle","test-handle"]]}`))
+			_, _ = w.Write([]byte(`{"handle":"test-handle"}`))
 			return
 		}
 
 		// Flash progress endpoint
 		if strings.Contains(r.URL.String(), "type=flash") && strings.Contains(r.URL.String(), "opt=get") {
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["status","done"]]}`))
+			_, _ = w.Write([]byte(`{"Done":[]}`))
 			return
 		}
 

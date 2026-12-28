@@ -2,10 +2,8 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -83,16 +81,7 @@ func TestDataSourcePower_HasReadFunction(t *testing.T) {
 
 func TestDataSourcePowerRead_AllNodesOn(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(1)},
-				{"node3", float64(1)},
-				{"node4", float64(1)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "1", "1", "1"))
 	}))
 	defer server.Close()
 
@@ -116,7 +105,7 @@ func TestDataSourcePowerRead_AllNodesOn(t *testing.T) {
 
 	// Verify all nodes are on
 	for i := 1; i <= 4; i++ {
-		field := "node" + strconv.Itoa(i)
+		field := "node" + string(rune('0'+i))
 		if !rd.Get(field).(bool) {
 			t.Errorf("expected %s to be true", field)
 		}
@@ -133,16 +122,7 @@ func TestDataSourcePowerRead_AllNodesOn(t *testing.T) {
 
 func TestDataSourcePowerRead_AllNodesOff(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(0)},
-				{"node2", float64(0)},
-				{"node3", float64(0)},
-				{"node4", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("0", "0", "0", "0"))
 	}))
 	defer server.Close()
 
@@ -161,7 +141,7 @@ func TestDataSourcePowerRead_AllNodesOff(t *testing.T) {
 
 	// Verify all nodes are off
 	for i := 1; i <= 4; i++ {
-		field := "node" + strconv.Itoa(i)
+		field := "node" + string(rune('0'+i))
 		if rd.Get(field).(bool) {
 			t.Errorf("expected %s to be false", field)
 		}
@@ -178,16 +158,7 @@ func TestDataSourcePowerRead_AllNodesOff(t *testing.T) {
 
 func TestDataSourcePowerRead_MixedStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-				{"node3", float64(1)},
-				{"node4", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "1", "0"))
 	}))
 	defer server.Close()
 
@@ -229,16 +200,7 @@ func TestDataSourcePowerRead_MixedStatus(t *testing.T) {
 
 func TestDataSourcePowerRead_BooleanValues(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", true},
-				{"node2", false},
-				{"node3", true},
-				{"node4", false},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "1", "0"))
 	}))
 	defer server.Close()
 
@@ -265,16 +227,7 @@ func TestDataSourcePowerRead_BooleanValues(t *testing.T) {
 
 func TestDataSourcePowerRead_NodesMap(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-				{"node3", float64(1)},
-				{"node4", float64(1)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "1", "1"))
 	}))
 	defer server.Close()
 
@@ -329,16 +282,7 @@ func TestDataSourcePowerRead_AuthHeader(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		capturedAuth = r.Header.Get("Authorization")
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(1)},
-				{"node3", float64(1)},
-				{"node4", float64(1)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "1", "1", "1"))
 	}))
 	defer server.Close()
 
@@ -346,7 +290,7 @@ func TestDataSourcePowerRead_AuthHeader(t *testing.T) {
 	rd := d.TestResourceData()
 
 	config := &ProviderConfig{
-		Token:    "my-auth-token", // #nosec G101 -- fixture token, not a credential
+		Token:    "my-auth-token",
 		Endpoint: server.URL,
 	}
 
@@ -362,18 +306,11 @@ func TestDataSourcePowerRead_AuthHeader(t *testing.T) {
 
 func TestGetPowerStatus_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "0", "0"))
 	}))
 	defer server.Close()
 
-	result, err := getPowerStatus(server.URL, "test-token")
+	result, err := getPowerStatusEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -395,7 +332,7 @@ func TestGetPowerStatus_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := getPowerStatus(server.URL, "test-token")
+	_, err := getPowerStatusEP(server.URL, "test-token")
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -404,71 +341,39 @@ func TestGetPowerStatus_APIError(t *testing.T) {
 func TestParsePowerStatus(t *testing.T) {
 	tests := []struct {
 		name     string
-		response *powerStatusResponse
+		response []nodePower
 		expected map[string]bool
 	}{
 		{
-			name: "legacy_all_on",
-			response: &powerStatusResponse{
-				Response: []byte(`[["node1", 1], ["node2", 1], ["node3", 1], ["node4", 1]]`),
-			},
+			name:     "all_on",
+			response: []nodePower{{Node1: "1", Node2: "1", Node3: "1", Node4: "1"}},
 			expected: map[string]bool{"node1": true, "node2": true, "node3": true, "node4": true},
 		},
 		{
-			name: "legacy_all_off",
-			response: &powerStatusResponse{
-				Response: []byte(`[["node1", 0], ["node2", 0], ["node3", 0], ["node4", 0]]`),
-			},
+			name:     "all_off",
+			response: []nodePower{{Node1: "0", Node2: "0", Node3: "0", Node4: "0"}},
 			expected: map[string]bool{"node1": false, "node2": false, "node3": false, "node4": false},
 		},
 		{
-			name: "legacy_mixed",
-			response: &powerStatusResponse{
-				Response: []byte(`[["node1", 1], ["node2", 0], ["node3", 1], ["node4", 0]]`),
-			},
+			name:     "mixed",
+			response: []nodePower{{Node1: "1", Node2: "0", Node3: "1", Node4: "0"}},
 			expected: map[string]bool{"node1": true, "node2": false, "node3": true, "node4": false},
 		},
 		{
-			name: "legacy_boolean_values",
-			response: &powerStatusResponse{
-				Response: []byte(`[["node1", true], ["node2", false], ["node3", true], ["node4", false]]`),
-			},
-			expected: map[string]bool{"node1": true, "node2": false, "node3": true, "node4": false},
+			name:     "unknown_is_off",
+			response: []nodePower{{Node1: "Unknown", Node2: "1", Node3: "0", Node4: "Unknown"}},
+			expected: map[string]bool{"node1": false, "node2": true, "node3": false, "node4": false},
 		},
 		{
-			name: "legacy_empty_response",
-			response: &powerStatusResponse{
-				Response: []byte(`[]`),
-			},
+			name:     "empty",
+			response: nil,
 			expected: map[string]bool{"node1": false, "node2": false, "node3": false, "node4": false},
-		},
-		{
-			name: "new_format_all_on",
-			response: &powerStatusResponse{
-				Response: []byte(`[{"result": [{"node1": "1", "node2": "1", "node3": "1", "node4": "1"}]}]`),
-			},
-			expected: map[string]bool{"node1": true, "node2": true, "node3": true, "node4": true},
-		},
-		{
-			name: "new_format_all_off",
-			response: &powerStatusResponse{
-				Response: []byte(`[{"result": [{"node1": "0", "node2": "0", "node3": "0", "node4": "0"}]}]`),
-			},
-			expected: map[string]bool{"node1": false, "node2": false, "node3": false, "node4": false},
-		},
-		{
-			name: "new_format_mixed",
-			response: &powerStatusResponse{
-				Response: []byte(`[{"result": [{"node1": "1", "node2": "0", "node3": "1", "node4": "0"}]}]`),
-			},
-			expected: map[string]bool{"node1": true, "node2": false, "node3": true, "node4": false},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := parsePowerStatus(tt.response)
-
 			for node, expected := range tt.expected {
 				if result[node] != expected {
 					t.Errorf("expected %s to be %v, got %v", node, expected, result[node])

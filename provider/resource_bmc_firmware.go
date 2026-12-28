@@ -3,11 +3,11 @@ package provider
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -16,14 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// BMC firmware response structures
-type firmwareInitResponse struct {
-	Response [][]interface{} `json:"response"`
-}
 
-type flashProgressResponse struct {
-	Response [][]interface{} `json:"response"`
-}
 
 func resourceBMCFirmware() *schema.Resource {
 	return &schema.Resource{
@@ -80,7 +73,7 @@ func resourceBMCFirmwareCreate(ctx context.Context, d *schema.ResourceData, meta
 	config := meta.(*ProviderConfig)
 
 	// Get current firmware version before upgrade
-	aboutData, err := fetchBMCAbout(config.Endpoint, config.Token)
+	aboutData, err := fetchBMCAbout(ctx, clientFromMeta(config))
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("failed to get current firmware version: %w", err))
 	}
@@ -90,8 +83,7 @@ func resourceBMCFirmwareCreate(ctx context.Context, d *schema.ResourceData, meta
 		return diag.FromErr(fmt.Errorf("failed to set previous_version: %w", err))
 	}
 
-	// Perform the firmware upgrade
-	if err := performFirmwareUpgrade(config, d); err != nil {
+	if err := performFirmwareUpgrade(ctx, config, d); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -105,7 +97,7 @@ func resourceBMCFirmwareCreate(ctx context.Context, d *schema.ResourceData, meta
 
 func resourceBMCFirmwareRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*ProviderConfig)
-	if _, err := fetchBMCAbout(config.Endpoint, config.Token); err != nil {
+	if _, err := fetchBMCAbout(ctx, clientFromMeta(config)); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to read BMC firmware version: %w", err))
 	}
 	return nil
@@ -117,7 +109,7 @@ func resourceBMCFirmwareUpdate(ctx context.Context, d *schema.ResourceData, meta
 	// Check if we should trigger an upgrade
 	if d.HasChange("firmware_file") || d.HasChange("triggers") || d.HasChange("bmc_local") {
 		// Get current firmware version before upgrade
-		aboutData, err := fetchBMCAbout(config.Endpoint, config.Token)
+		aboutData, err := fetchBMCAbout(ctx, clientFromMeta(config))
 		if err != nil {
 			return diag.FromErr(fmt.Errorf("failed to get current firmware version: %w", err))
 		}
@@ -127,8 +119,7 @@ func resourceBMCFirmwareUpdate(ctx context.Context, d *schema.ResourceData, meta
 			return diag.FromErr(fmt.Errorf("failed to set previous_version: %w", err))
 		}
 
-		// Perform the firmware upgrade
-		if err := performFirmwareUpgrade(config, d); err != nil {
+		if err := performFirmwareUpgrade(ctx, config, d); err != nil {
 			return diag.FromErr(err)
 		}
 
@@ -146,7 +137,7 @@ func resourceBMCFirmwareDelete(ctx context.Context, d *schema.ResourceData, meta
 	return nil
 }
 
-func performFirmwareUpgrade(config *ProviderConfig, d *schema.ResourceData) error {
+func performFirmwareUpgrade(ctx context.Context, config *ProviderConfig, d *schema.ResourceData) error {
 	firmwareFile := d.Get("firmware_file").(string)
 	bmcLocal := d.Get("bmc_local").(bool)
 	timeout := d.Get("timeout").(int)
@@ -154,20 +145,18 @@ func performFirmwareUpgrade(config *ProviderConfig, d *schema.ResourceData) erro
 	var handle string
 	var err error
 
+	client := clientFromMeta(config)
 	if bmcLocal {
-		// File is on BMC filesystem
-		handle, err = initBMCLocalFirmwareUpgrade(config.Endpoint, config.Token, firmwareFile)
+		handle, err = initBMCLocalFirmwareUpgrade(ctx, client, firmwareFile)
 	} else {
-		// File needs to be uploaded from Terraform host
-		handle, err = uploadAndInitFirmwareUpgrade(config.Endpoint, config.Token, firmwareFile)
+		handle, err = uploadAndInitFirmwareUpgrade(ctx, client, firmwareFile)
 	}
 
 	if err != nil {
 		return fmt.Errorf("failed to initiate firmware upgrade: %w", err)
 	}
 
-	// Poll for completion
-	if err := waitForFirmwareUpgrade(config.Endpoint, config.Token, handle, timeout); err != nil {
+	if err := waitForFirmwareUpgrade(ctx, client, handle, timeout); err != nil {
 		return fmt.Errorf("firmware upgrade failed: %w", err)
 	}
 
@@ -175,43 +164,25 @@ func performFirmwareUpgrade(config *ProviderConfig, d *schema.ResourceData) erro
 }
 
 // initBMCLocalFirmwareUpgrade initiates a firmware upgrade from a file on the BMC
-func initBMCLocalFirmwareUpgrade(endpoint, token, filePath string) (string, error) {
-	// For local files, we don't know the size, so we'll let the BMC handle it
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=firmware&local&file=%s", endpoint, filePath)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return "", fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func initBMCLocalFirmwareUpgrade(ctx context.Context, client *BMCClient, filePath string) (string, error) {
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "firmware")
+	query.Set("local", "")
+	query.Set("file", filePath)
+	var raw []byte
+	if err := client.LegacyPost(ctx, query, &raw); err != nil {
 		return "", fmt.Errorf("firmware upgrade init request failed: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return "", fmt.Errorf("firmware upgrade init returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
+	handle, err := parseHandle(raw)
+	if err != nil {
+		return "", err
 	}
-
-	var result firmwareInitResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Extract handle from response
-	handle := extractHandle(result)
-	if handle == "" {
-		return "", fmt.Errorf("no handle returned from firmware init")
-	}
-
 	return handle, nil
 }
 
 // uploadAndInitFirmwareUpgrade uploads a firmware file and initiates the upgrade
-func uploadAndInitFirmwareUpgrade(endpoint, token, filePath string) (string, error) {
+func uploadAndInitFirmwareUpgrade(ctx context.Context, client *BMCClient, filePath string) (string, error) {
 	// Open and get file size
 	file, err := os.Open(filePath) // #nosec G304 -- operator-supplied firmware path
 	if err != nil {
@@ -226,40 +197,21 @@ func uploadAndInitFirmwareUpgrade(endpoint, token, filePath string) (string, err
 
 	fileSize := stat.Size()
 
-	// Step 1: Initialize the firmware upload
-	initURL := fmt.Sprintf("%s/api/bmc?opt=set&type=firmware&length=%d", endpoint, fileSize)
-
-	initReq, err := http.NewRequest("GET", initURL, nil)
-	if err != nil {
-		return "", fmt.Errorf("failed to create init request: %w", err)
-	}
-	initReq.Header.Set("Authorization", "Bearer "+token)
-
-	initResp, err := HTTPClient.Do(initReq)
-	if err != nil {
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "firmware")
+	query.Set("length", fmt.Sprintf("%d", fileSize))
+	var raw []byte
+	if err := client.LegacyPost(ctx, query, &raw); err != nil {
 		return "", fmt.Errorf("firmware upload init request failed: %w", err)
 	}
-	defer func() { _ = initResp.Body.Close() }()
-
-	if initResp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(initResp))
-		return "", fmt.Errorf("firmware upload init returned status %d: %s%s", initResp.StatusCode, body, authHint(initResp.StatusCode))
+	handle, err := parseHandle(raw)
+	if err != nil {
+		return "", err
 	}
 
-	var initResult firmwareInitResponse
-	if err := json.NewDecoder(initResp.Body).Decode(&initResult); err != nil {
-		return "", fmt.Errorf("failed to decode init response: %w", err)
-	}
-
-	handle := extractHandle(initResult)
-	if handle == "" {
-		return "", fmt.Errorf("no handle returned from firmware init")
-	}
-
-	// Step 2: Upload the firmware file
-	if err := uploadFirmwareData(endpoint, token, handle, file, filePath); err != nil {
-		// Try to cancel on error
-		_ = cancelFirmwareUpload(endpoint, token, handle)
+	if err := uploadFirmwareData(ctx, client, handle, file, filePath); err != nil {
+		_ = cancelFirmwareUpload(ctx, client, handle)
 		return "", fmt.Errorf("failed to upload firmware: %w", err)
 	}
 
@@ -267,7 +219,7 @@ func uploadAndInitFirmwareUpgrade(endpoint, token, filePath string) (string, err
 }
 
 // uploadFirmwareData uploads the firmware file data to the BMC
-func uploadFirmwareData(endpoint, token, handle string, file *os.File, filePath string) error {
+func uploadFirmwareData(ctx context.Context, client *BMCClient, handle string, file *os.File, filePath string) error {
 	// Reset file position
 	if _, err := file.Seek(0, 0); err != nil {
 		return fmt.Errorf("failed to seek file: %w", err)
@@ -296,16 +248,16 @@ func uploadFirmwareData(endpoint, token, handle string, file *os.File, filePath 
 		return fmt.Errorf("failed to close multipart writer: %w", err)
 	}
 
-	uploadURL := fmt.Sprintf("%s/api/bmc/upload/%s", endpoint, handle)
+	uploadURL := fmt.Sprintf("%s/api/bmc/upload/%s", client.Endpoint, handle)
 
-	req, err := http.NewRequest("POST", uploadURL, body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, body)
 	if err != nil {
 		return fmt.Errorf("failed to create upload request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Authorization", "Bearer "+client.Token)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
-	resp, err := HTTPClient.Do(req)
+	resp, err := client.http().Do(req)
 	if err != nil {
 		return fmt.Errorf("firmware upload request failed: %w", err)
 	}
@@ -320,45 +272,30 @@ func uploadFirmwareData(endpoint, token, handle string, file *os.File, filePath 
 }
 
 // cancelFirmwareUpload cancels an in-progress firmware upload
-func cancelFirmwareUpload(endpoint, token, handle string) error {
-	url := fmt.Sprintf("%s/api/bmc/upload/%s/cancel", endpoint, handle)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create cancel request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func cancelFirmwareUpload(ctx context.Context, client *BMCClient, handle string) error {
+	if err := client.PostForm(ctx, "/api/bmc/upload/"+handle+"/cancel", nil, nil); err != nil {
 		return fmt.Errorf("firmware upload cancel request for handle %s failed: %w", handle, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
 	return nil
 }
 
 // waitForFirmwareUpgrade polls for firmware upgrade completion
-func waitForFirmwareUpgrade(endpoint, token, handle string, timeoutSeconds int) error {
+func waitForFirmwareUpgrade(ctx context.Context, client *BMCClient, handle string, timeoutSeconds int) error {
 	deadline := time.Now().Add(time.Duration(timeoutSeconds) * time.Second)
 
 	for time.Now().Before(deadline) {
-		progress, err := getFlashProgress(endpoint, token)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		status, err := getFlashStatus(ctx, client.Endpoint, client.Token)
 		if err != nil {
-			// BMC might be rebooting, wait and retry
 			time.Sleep(5 * time.Second)
 			continue
 		}
-
-		status := extractFlashStatus(progress)
-
-		switch status {
-		case "done", "complete", "success":
-			return nil
-		case "error", "failed":
-			return fmt.Errorf("firmware upgrade failed")
-		case "idle":
-			// Flash completed, BMC is idle
+		if status.Error != nil {
+			return fmt.Errorf("firmware upgrade failed: %s", *status.Error)
+		}
+		if status.Done != nil {
 			return nil
 		}
 
@@ -368,74 +305,10 @@ func waitForFirmwareUpgrade(endpoint, token, handle string, timeoutSeconds int) 
 	return fmt.Errorf("timeout waiting for firmware upgrade to complete")
 }
 
-// getFlashProgress retrieves the current flash progress
-func getFlashProgress(endpoint, token string) (*flashProgressResponse, error) {
-	url := fmt.Sprintf("%s/api/bmc?opt=get&type=flash", endpoint)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("firmware upgrade progress request failed: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return nil, fmt.Errorf("firmware upgrade progress request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
-	var result flashProgressResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	return &result, nil
-}
-
-// extractHandle extracts the upload handle from the init response
-func extractHandle(resp firmwareInitResponse) string {
-	for _, item := range resp.Response {
-		if len(item) >= 2 {
-			key, keyOk := item[0].(string)
-			if keyOk && key == "handle" {
-				if value, valueOk := item[1].(string); valueOk {
-					return value
-				}
-			}
-		}
-	}
-	return ""
-}
-
-// extractFlashStatus extracts the flash status from the progress response
-func extractFlashStatus(resp *flashProgressResponse) string {
-	for _, item := range resp.Response {
-		if len(item) >= 2 {
-			key, keyOk := item[0].(string)
-			if keyOk && key == "status" {
-				if value, valueOk := item[1].(string); valueOk {
-					return value
-				}
-			}
-		}
-	}
-	return ""
-}
-
 // extractFirmwareVersion extracts the firmware version from the about response
-func extractFirmwareVersion(data *bmcAboutResponse) string {
-	aboutMap := parseAboutResponse(data)
-	if v, ok := aboutMap["firmware"]; ok {
-		return v
+func extractFirmwareVersion(data *aboutDocument) string {
+	if data == nil {
+		return ""
 	}
-	// Also check for "version" which is the daemon version in new format
-	if v, ok := aboutMap["version"]; ok {
-		return v
-	}
-	return ""
+	return data.Version
 }

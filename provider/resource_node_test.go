@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -45,19 +44,13 @@ func newPowerMockServer(t *testing.T) (*httptest.Server, *powerRecorder) {
 	rec := &powerRecorder{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// type=get power returns a status payload; set requests are recorded.
-		if r.URL.Query().Get("opt") == "get" {
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"response": [][]interface{}{
-					{"node1", float64(1)},
-					{"node2", float64(0)},
-					{"node3", float64(0)},
-					{"node4", float64(0)},
-				},
-			})
+		if r.Method == http.MethodGet && r.URL.Path == "/api/bmc/power" {
+			hiveJSON(w, hivePower("1", "0", "0", "0"))
 			return
 		}
-		rec.add(r.URL.String())
-		w.WriteHeader(http.StatusOK)
+		params := requestParams(r)
+		rec.add(r.URL.Path + "?" + params.Encode())
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	return srv, rec
 }

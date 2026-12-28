@@ -45,7 +45,7 @@ func resourceClearUSBBootCreate(ctx context.Context, d *schema.ResourceData, met
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	if err := clearUSBBoot(config.Endpoint, config.Token, node); err != nil {
+	if err := clearUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to clear USB boot for node %d: %w", node, err))
 	}
 
@@ -68,7 +68,7 @@ func resourceClearUSBBootUpdate(ctx context.Context, d *schema.ResourceData, met
 
 	// Re-clear if node or triggers changed
 	if d.HasChange("node") || d.HasChange("triggers") {
-		if err := clearUSBBoot(config.Endpoint, config.Token, node); err != nil {
+		if err := clearUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to clear USB boot for node %d: %w", node, err))
 		}
 

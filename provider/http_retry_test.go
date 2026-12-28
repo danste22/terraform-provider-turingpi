@@ -23,7 +23,7 @@ func TestRetryTransport_RetriesOnServiceUnavailable(t *testing.T) {
 	defer server.Close()
 
 	client := &http.Client{Transport: newRetryTransport(http.DefaultTransport)}
-	resp, err := client.Get(server.URL + "/api/bmc?opt=get&type=power")
+	resp, err := client.Get(server.URL + "/api/bmc/power")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -117,11 +117,11 @@ func TestRetryTransport_MutatingSetNotRetried(t *testing.T) {
 	// never took effect, so sets that are unsafe to repeat get one attempt.
 	urls := []string{
 		"/api/bmc?opt=set&type=flash&node=1&file=http://example.com/image.raw.xz",
-		"/api/bmc?opt=set&type=reset&node=2",
+		"/api/bmc/reset",
 		"/api/bmc?opt=set&type=firmware&length=1024",
-		"/api/bmc?opt=set&type=reboot",
-		"/api/bmc?opt=set&type=network",
-		"/api/bmc?opt=set&type=node_to_msd&node=1",
+		"/api/bmc/reboot",
+		"/api/bmc/network/reset",
+		"/api/bmc/node-to-msd",
 	}
 	for _, u := range urls {
 		var calls int
@@ -131,7 +131,7 @@ func TestRetryTransport_MutatingSetNotRetried(t *testing.T) {
 		}))
 
 		client := &http.Client{Transport: newRetryTransport(http.DefaultTransport)}
-		resp, err := client.Get(server.URL + u)
+		resp, err := client.Post(server.URL+u, "application/x-www-form-urlencoded", nil)
 		if err != nil {
 			t.Fatalf("%s: unexpected error: %v", u, err)
 		}
@@ -146,8 +146,8 @@ func TestRetryTransport_MutatingSetNotRetried(t *testing.T) {
 
 func TestRetryTransport_IdempotentSetRetried(t *testing.T) {
 	for _, u := range []string{
-		"/api/bmc?opt=set&type=power&node1=1",
-		"/api/bmc?opt=set&type=reload",
+		"/api/bmc/power",
+		"/api/bmc/reload",
 	} {
 		var calls int
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +160,7 @@ func TestRetryTransport_IdempotentSetRetried(t *testing.T) {
 		}))
 
 		client := &http.Client{Transport: newRetryTransport(http.DefaultTransport)}
-		resp, err := client.Get(server.URL + u)
+		resp, err := client.Post(server.URL+u, "application/x-www-form-urlencoded", nil)
 		if err != nil {
 			t.Fatalf("%s: unexpected error: %v", u, err)
 		}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -75,11 +74,8 @@ func TestRebootBMC(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				// Verify request
-				if !strings.Contains(r.URL.String(), "opt=set") {
-					t.Errorf("expected opt=set in URL: %s", r.URL.String())
-				}
-				if !strings.Contains(r.URL.String(), "type=reboot") {
-					t.Errorf("expected type=reboot in URL: %s", r.URL.String())
+				if r.URL.Path != "/api/bmc/reboot" {
+					t.Errorf("expected /api/bmc/reboot, got %s", r.URL.Path)
 				}
 
 				auth := r.Header.Get("Authorization")
@@ -88,7 +84,6 @@ func TestRebootBMC(t *testing.T) {
 				}
 
 				w.WriteHeader(tt.serverResponse)
-				_, _ = w.Write([]byte(`{"response":[["result","ok"]]}`))
 			}))
 			defer server.Close()
 
@@ -96,7 +91,7 @@ func TestRebootBMC(t *testing.T) {
 			HTTPClient = server.Client()
 			defer func() { HTTPClient = originalClient }()
 
-			err := rebootBMC(server.URL, "test-token")
+			err := rebootBMCEP(server.URL, "test-token")
 
 			if (err != nil) != tt.wantErr {
 				t.Errorf("rebootBMC() error = %v, wantErr %v", err, tt.wantErr)
@@ -132,12 +127,12 @@ func TestCheckBMCReady(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				// Verify it's checking the about endpoint
-				if !strings.Contains(r.URL.String(), "type=about") {
-					t.Errorf("expected type=about in URL: %s", r.URL.String())
+				if r.URL.Path != "/api/bmc/about" {
+					t.Errorf("expected /api/bmc/about, got %s", r.URL.Path)
 				}
 
 				w.WriteHeader(tt.serverResponse)
-				_, _ = w.Write([]byte(`{"response":[["api","1.0"]]}`))
+				hiveJSON(w, aboutDocument{API: "1.0"})
 			}))
 			defer server.Close()
 
@@ -145,7 +140,7 @@ func TestCheckBMCReady(t *testing.T) {
 			HTTPClient = server.Client()
 			defer func() { HTTPClient = originalClient }()
 
-			ready := checkBMCReady(server.URL, "test-token")
+			ready := checkBMCReadyEP(server.URL, "test-token")
 
 			if ready != tt.wantReady {
 				t.Errorf("checkBMCReady() = %v, want %v", ready, tt.wantReady)
@@ -159,17 +154,16 @@ func TestResourceBMCRebootCRUD(t *testing.T) {
 	aboutCalled := 0
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "type=reboot") && strings.Contains(r.URL.String(), "opt=set") {
+		if r.URL.Path == "/api/bmc/reboot" {
 			rebootCalled++
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["result","ok"]]}`))
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 
-		if strings.Contains(r.URL.String(), "type=about") {
+		if r.URL.Path == "/api/bmc/about" {
 			aboutCalled++
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["api","1.0"]]}`))
+			hiveJSON(w, aboutDocument{API: "1.0"})
 			return
 		}
 
@@ -246,18 +240,17 @@ func TestResourceBMCRebootCreate_WithWait(t *testing.T) {
 	aboutCallCount := 0
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "type=reboot") {
+		if r.URL.Path == "/api/bmc/reboot" {
 			rebootCalled = true
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["result","ok"]]}`))
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 
-		if strings.Contains(r.URL.String(), "type=about") {
+		if r.URL.Path == "/api/bmc/about" {
 			aboutCallCount++
 			// Simulate BMC becoming ready after reboot
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[["api","1.0"]]}`))
+			hiveJSON(w, aboutDocument{API: "1.0"})
 			return
 		}
 

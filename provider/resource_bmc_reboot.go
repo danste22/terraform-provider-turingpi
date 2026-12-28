@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -54,12 +53,12 @@ func resourceBMCRebootCreate(ctx context.Context, d *schema.ResourceData, meta i
 	waitForReady := d.Get("wait_for_ready").(bool)
 	readyTimeout := d.Get("ready_timeout").(int)
 
-	if err := rebootBMC(config.Endpoint, config.Token); err != nil {
+	if err := rebootBMC(ctx, clientFromMeta(config)); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to reboot BMC: %w", err))
 	}
 
 	if waitForReady {
-		if err := waitForBMCReady(config.Endpoint, config.Token, readyTimeout); err != nil {
+		if err := waitForBMCReady(ctx, clientFromMeta(config), readyTimeout); err != nil {
 			return diag.FromErr(fmt.Errorf("BMC did not become ready after reboot: %w", err))
 		}
 	}
@@ -85,12 +84,12 @@ func resourceBMCRebootUpdate(ctx context.Context, d *schema.ResourceData, meta i
 		waitForReady := d.Get("wait_for_ready").(bool)
 		readyTimeout := d.Get("ready_timeout").(int)
 
-		if err := rebootBMC(config.Endpoint, config.Token); err != nil {
+		if err := rebootBMC(ctx, clientFromMeta(config)); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to reboot BMC: %w", err))
 		}
 
 		if waitForReady {
-			if err := waitForBMCReady(config.Endpoint, config.Token, readyTimeout); err != nil {
+			if err := waitForBMCReady(ctx, clientFromMeta(config), readyTimeout); err != nil {
 				return diag.FromErr(fmt.Errorf("BMC did not become ready after reboot: %w", err))
 			}
 		}
@@ -109,68 +108,31 @@ func resourceBMCRebootDelete(ctx context.Context, d *schema.ResourceData, meta i
 	return nil
 }
 
-// rebootBMC triggers a BMC reboot
-func rebootBMC(endpoint, token string) error {
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=reboot", endpoint)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func rebootBMC(ctx context.Context, client *BMCClient) error {
+	if err := client.PostForm(ctx, "/api/bmc/reboot", nil, nil); err != nil {
 		return fmt.Errorf("BMC reboot request failed: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("BMC reboot request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }
 
-// waitForBMCReady waits for the BMC to become available after reboot
-func waitForBMCReady(endpoint, token string, timeoutSeconds int) error {
-	// Wait a few seconds for the reboot to initiate
+func waitForBMCReady(ctx context.Context, client *BMCClient, timeoutSeconds int) error {
 	time.Sleep(5 * time.Second)
-
 	deadline := time.Now().Add(time.Duration(timeoutSeconds) * time.Second)
-
 	for time.Now().Before(deadline) {
-		if checkBMCReady(endpoint, token) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if checkBMCReady(ctx, client) {
 			return nil
 		}
 		time.Sleep(5 * time.Second)
 	}
-
 	return fmt.Errorf("timeout after %d seconds", timeoutSeconds)
 }
 
-// checkBMCReady checks if the BMC is responding to API requests
-func checkBMCReady(endpoint, token string) bool {
-	url := fmt.Sprintf("%s/api/bmc?opt=get&type=about", endpoint)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return false
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	// Use a short timeout for health checks
-	client := &http.Client{
-		Timeout:   5 * time.Second,
-		Transport: HTTPClient.Transport,
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	return resp.StatusCode == http.StatusOK
+func checkBMCReady(ctx context.Context, client *BMCClient) bool {
+	readyCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var about aboutDocument
+	return client.GetJSON(readyCtx, "/api/bmc/about", nil, &about) == nil
 }

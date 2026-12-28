@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
+	"net/url"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -49,7 +49,7 @@ func resourcePowerCreate(ctx context.Context, d *schema.ResourceData, meta inter
 	node := d.Get("node").(int)
 	state := d.Get("state").(string)
 
-	if err := setPowerState(config.Endpoint, config.Token, node, state); err != nil {
+	if err := setPowerState(ctx, clientFromMeta(config), node, state); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set power state: %w", err))
 	}
 
@@ -66,7 +66,7 @@ func resourcePowerRead(ctx context.Context, d *schema.ResourceData, meta interfa
 	node := d.Get("node").(int)
 
 	// Fetch power status
-	status, err := getPowerStatus(config.Endpoint, config.Token)
+	status, err := getPowerStatus(ctx, clientFromMeta(config))
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("failed to read power status: %w", err))
 	}
@@ -93,7 +93,7 @@ func resourcePowerUpdate(ctx context.Context, d *schema.ResourceData, meta inter
 	node := d.Get("node").(int)
 	state := d.Get("state").(string)
 
-	if err := setPowerState(config.Endpoint, config.Token, node, state); err != nil {
+	if err := setPowerState(ctx, clientFromMeta(config), node, state); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to update power state: %w", err))
 	}
 
@@ -110,7 +110,7 @@ func resourcePowerDelete(ctx context.Context, d *schema.ResourceData, meta inter
 	node := d.Get("node").(int)
 
 	// On delete, power off the node
-	if err := setPowerState(config.Endpoint, config.Token, node, "off"); err != nil {
+	if err := setPowerState(ctx, clientFromMeta(config), node, "off"); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to power off node on delete: %w", err))
 	}
 
@@ -146,72 +146,37 @@ func resourcePowerImport(ctx context.Context, d *schema.ResourceData, meta inter
 	return []*schema.ResourceData{d}, nil
 }
 
-// setPowerState sets the power state for a node
-func setPowerState(endpoint, token string, node int, state string) error {
+func setPowerState(ctx context.Context, client *BMCClient, node int, state string) error {
 	switch state {
 	case "on":
-		return setNodePower(endpoint, token, node, true)
+		return setNodePower(ctx, client, node, true)
 	case "off":
-		return setNodePower(endpoint, token, node, false)
+		return setNodePower(ctx, client, node, false)
 	case "reset":
-		return resetNode(endpoint, token, node)
+		return resetNode(ctx, client, node)
 	default:
 		return fmt.Errorf("invalid state: %s", state)
 	}
 }
 
-// setNodePower turns a node on or off
-func setNodePower(endpoint, token string, node int, powerOn bool) error {
-	// API uses node1, node2, etc. parameters
+func setNodePower(ctx context.Context, client *BMCClient, node int, powerOn bool) error {
 	powerValue := "0"
 	if powerOn {
 		powerValue = "1"
 	}
-
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=power&node%d=%s", endpoint, node, powerValue)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+	form := url.Values{}
+	form.Set(fmt.Sprintf("node%d", node), powerValue)
+	if err := client.PostForm(ctx, "/api/bmc/power", form, nil); err != nil {
 		return fmt.Errorf("power request for node %d failed: %w", node, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("power request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }
 
-// resetNode triggers a reset/reboot of the specified node
-func resetNode(endpoint, token string, node int) error {
-	// API uses 0-indexed nodes for reset
-	apiNode := node - 1
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=reset&node=%d", endpoint, apiNode)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func resetNode(ctx context.Context, client *BMCClient, node int) error {
+	form := url.Values{}
+	form.Set("node", fmt.Sprintf("%d", node-1))
+	if err := client.PostForm(ctx, "/api/bmc/reset", form, nil); err != nil {
 		return fmt.Errorf("reset request for node %d failed: %w", node, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("reset request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }

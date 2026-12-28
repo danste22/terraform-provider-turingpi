@@ -37,7 +37,7 @@ func dataSourceUSBRead(ctx context.Context, d *schema.ResourceData, meta interfa
 	var diags diag.Diagnostics
 
 	// Fetch current USB status using the function from resource_usb.go
-	status, err := getUSBStatus(config.Endpoint, config.Token)
+	status, err := getUSBStatus(ctx, clientFromMeta(config))
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("failed to read USB status: %w", err))
 	}

@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -82,12 +81,8 @@ func TestResourceNodeToMSD_HasCRUDFunctions(t *testing.T) {
 
 func TestResourceNodeToMSDCreate_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "node_to_msd" && query.Get("node") == "1" {
-			response := map[string]interface{}{
-				"response": []interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/node-to-msd" && requestParams(r).Get("node") == "0" {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -156,10 +151,7 @@ func TestResourceNodeToMSDRead(t *testing.T) {
 
 func TestResourceNodeToMSDUpdate_TriggersChanged(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
@@ -208,22 +200,18 @@ func TestNodeToMSD_Success(t *testing.T) {
 			t.Errorf("expected Authorization 'Bearer test-token', got '%s'", auth)
 		}
 
-		query := r.URL.Query()
-		if query.Get("type") != "node_to_msd" {
-			t.Errorf("expected type 'node_to_msd', got '%s'", query.Get("type"))
+		if r.URL.Path != "/api/bmc/node-to-msd" {
+			t.Errorf("expected /api/bmc/node-to-msd, got '%s'", r.URL.Path)
 		}
-		if query.Get("node") != "2" {
-			t.Errorf("expected node '2', got '%s'", query.Get("node"))
+		if requestParams(r).Get("node") != "1" {
+			t.Errorf("expected node '1', got '%s'", requestParams(r).Get("node"))
 		}
 
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
-	err := nodeToMSD(server.URL, "test-token", 2)
+	err := nodeToMSDEP(server.URL, "test-token", 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -236,7 +224,7 @@ func TestNodeToMSD_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := nodeToMSD(server.URL, "test-token", 1)
+	err := nodeToMSDEP(server.URL, "test-token", 1)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

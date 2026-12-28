@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -101,22 +100,13 @@ func TestResourcePowerCreate_PowerOn(t *testing.T) {
 	var capturedURL string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "opt=set") && strings.Contains(r.URL.String(), "type=power") {
-			capturedURL = r.URL.String()
-			w.WriteHeader(http.StatusOK)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/power" {
+			capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		// GET power status for Read
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-				{"node3", float64(0)},
-				{"node4", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "0", "0"))
 	}))
 	defer server.Close()
 
@@ -149,18 +139,12 @@ func TestResourcePowerCreate_PowerOff(t *testing.T) {
 	var capturedURL string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "opt=set") && strings.Contains(r.URL.String(), "type=power") {
-			capturedURL = r.URL.String()
-			w.WriteHeader(http.StatusOK)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/power" {
+			capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("0", "0", "0", "0"))
 	}))
 	defer server.Close()
 
@@ -189,18 +173,12 @@ func TestResourcePowerCreate_Reset(t *testing.T) {
 	var capturedURL string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "type=reset") {
-			capturedURL = r.URL.String()
-			w.WriteHeader(http.StatusOK)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/reset" {
+			capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "0", "0"))
 	}))
 	defer server.Close()
 
@@ -240,20 +218,11 @@ func TestResourcePowerCreate_DifferentNodes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.expectedID, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if strings.Contains(r.URL.String(), "opt=set") && strings.Contains(r.URL.String(), "type=power") {
-					w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/power" {
+					w.WriteHeader(http.StatusNoContent)
 					return
 				}
-				response := map[string]interface{}{
-					"response": [][]interface{}{
-						{"node1", float64(1)},
-						{"node2", float64(1)},
-						{"node3", float64(1)},
-						{"node4", float64(1)},
-					},
-				}
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(response)
+				hiveJSON(w, hivePower("1", "1", "1", "1"))
 			}))
 			defer server.Close()
 
@@ -282,16 +251,7 @@ func TestResourcePowerCreate_DifferentNodes(t *testing.T) {
 
 func TestResourcePowerRead_SetsCurrentState(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-				{"node3", float64(1)},
-				{"node4", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "1", "0"))
 	}))
 	defer server.Close()
 
@@ -318,16 +278,7 @@ func TestResourcePowerRead_SetsCurrentState(t *testing.T) {
 
 func TestResourcePowerRead_NodeOff(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(0)},
-				{"node2", float64(0)},
-				{"node3", float64(0)},
-				{"node4", float64(0)},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("0", "0", "0", "0"))
 	}))
 	defer server.Close()
 
@@ -356,8 +307,8 @@ func TestResourcePowerDelete_PowersOffNode(t *testing.T) {
 	var capturedURL string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		capturedURL = r.URL.String()
-		w.WriteHeader(http.StatusOK)
+		capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
@@ -378,7 +329,7 @@ func TestResourcePowerDelete_PowersOffNode(t *testing.T) {
 	}
 
 	if !strings.Contains(capturedURL, "node1=0") {
-		t.Errorf("expected URL to contain 'node1=0' for power off, got '%s'", capturedURL)
+		t.Errorf("expected request to contain 'node1=0' for power off, got '%s'", capturedURL)
 	}
 
 	if d.Id() != "" {
@@ -443,13 +394,13 @@ func TestSetNodePower_Success(t *testing.T) {
 	var capturedAuth string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		capturedURL = r.URL.String()
+		capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
 		capturedAuth = r.Header.Get("Authorization")
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
 
-	err := setNodePower(server.URL, "test-token", 3, true)
+	err := setNodePowerEP(server.URL, "test-token", 3, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -470,7 +421,7 @@ func TestSetNodePower_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := setNodePower(server.URL, "test-token", 1, true)
+	err := setNodePowerEP(server.URL, "test-token", 1, true)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -480,12 +431,12 @@ func TestResetNode_Success(t *testing.T) {
 	var capturedURL string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		capturedURL = r.URL.String()
-		w.WriteHeader(http.StatusOK)
+		capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
-	err := resetNode(server.URL, "test-token", 3)
+	err := resetNodeEP(server.URL, "test-token", 3)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -495,8 +446,8 @@ func TestResetNode_Success(t *testing.T) {
 		t.Errorf("expected URL to contain 'node=2' (0-indexed), got '%s'", capturedURL)
 	}
 
-	if !strings.Contains(capturedURL, "type=reset") {
-		t.Errorf("expected URL to contain 'type=reset', got '%s'", capturedURL)
+	if !strings.Contains(capturedURL, "/api/bmc/reset") {
+		t.Errorf("expected path /api/bmc/reset, got '%s'", capturedURL)
 	}
 }
 
@@ -516,12 +467,12 @@ func TestResetNode_AllNodes(t *testing.T) {
 			var capturedURL string
 
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				capturedURL = r.URL.String()
+				capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
 				w.WriteHeader(http.StatusOK)
 			}))
 			defer server.Close()
 
-			err := resetNode(server.URL, "test-token", tt.inputNode)
+			err := resetNodeEP(server.URL, "test-token", tt.inputNode)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -539,7 +490,7 @@ func TestResetNode_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := resetNode(server.URL, "test-token", 1)
+	err := resetNodeEP(server.URL, "test-token", 1)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -560,17 +511,17 @@ func TestSetPowerState_AllStates(t *testing.T) {
 			var sawReset, sawPower bool
 
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if strings.Contains(r.URL.String(), "type=reset") {
+				if r.URL.Path == "/api/bmc/reset" {
 					sawReset = true
 				}
-				if strings.Contains(r.URL.String(), "type=power") {
+				if r.URL.Path == "/api/bmc/power" {
 					sawPower = true
 				}
 				w.WriteHeader(http.StatusOK)
 			}))
 			defer server.Close()
 
-			err := setPowerState(server.URL, "test-token", 1, tt.state)
+			err := setPowerStateEP(server.URL, "test-token", 1, tt.state)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -586,7 +537,7 @@ func TestSetPowerState_AllStates(t *testing.T) {
 }
 
 func TestSetPowerState_InvalidState(t *testing.T) {
-	err := setPowerState("http://localhost", "token", 1, "invalid")
+	err := setPowerStateEP("http://localhost", "token", 1, "invalid")
 	if err == nil {
 		t.Error("expected error for invalid state")
 	}

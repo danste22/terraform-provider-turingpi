@@ -166,6 +166,11 @@ func (c *BMCClient) Delete(ctx context.Context, path string, query url.Values) e
 	return decodeSuccess(resp, nil)
 }
 
+// DeleteJSON deletes with a JSON body. SSH key removal uses this.
+func (c *BMCClient) DeleteJSON(ctx context.Context, path string, payload interface{}, dest interface{}) error {
+	return c.sendJSON(ctx, http.MethodDelete, path, payload, dest)
+}
+
 // PostForm posts application/x-www-form-urlencoded parameters.
 func (c *BMCClient) PostForm(ctx context.Context, path string, form url.Values, dest interface{}) error {
 	var body io.Reader
@@ -280,6 +285,18 @@ func parseHandle(raw []byte) (string, error) {
 					if handle, ok := v["handle"]; ok {
 						return stringifyHandle(handle), nil
 					}
+				}
+			}
+		}
+	}
+	var pairs struct {
+		Response [][]interface{} `json:"response"`
+	}
+	if err := json.Unmarshal(raw, &pairs); err == nil {
+		for _, pair := range pairs.Response {
+			if len(pair) >= 2 {
+				if key, ok := pair[0].(string); ok && key == "handle" {
+					return stringifyHandle(pair[1]), nil
 				}
 			}
 		}

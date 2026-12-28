@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -38,7 +37,7 @@ func resourceNetworkReset() *schema.Resource {
 func resourceNetworkResetCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*ProviderConfig)
 
-	if err := resetNetwork(config.Endpoint, config.Token); err != nil {
+	if err := resetNetwork(ctx, clientFromMeta(config)); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to reset network: %w", err))
 	}
 
@@ -61,7 +60,7 @@ func resourceNetworkResetUpdate(ctx context.Context, d *schema.ResourceData, met
 
 	// If triggers changed, perform a reset
 	if d.HasChange("triggers") {
-		if err := resetNetwork(config.Endpoint, config.Token); err != nil {
+		if err := resetNetwork(ctx, clientFromMeta(config)); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to reset network: %w", err))
 		}
 
@@ -80,25 +79,9 @@ func resourceNetworkResetDelete(ctx context.Context, d *schema.ResourceData, met
 }
 
 // resetNetwork triggers a network switch reset
-func resetNetwork(endpoint, token string) error {
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=network", endpoint)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func resetNetwork(ctx context.Context, client *BMCClient) error {
+	if err := client.PostForm(ctx, "/api/bmc/network/reset", nil, nil); err != nil {
 		return fmt.Errorf("network switch reset request failed: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("network switch reset request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }

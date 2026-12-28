@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -127,45 +126,13 @@ func TestDataSourceInfo_StorageDeviceSchema(t *testing.T) {
 func TestDataSourceInfoRead_Success(t *testing.T) {
 	// Create mock server
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		apiType := query.Get("type")
-
-		w.Header().Set("Content-Type", "application/json")
-
-		switch apiType {
-		case "about":
-			response := map[string]interface{}{
-				"response": [][]interface{}{
-					{"api", "1.0"},
-					{"version", "2.0.5"},
-					{"buildroot", "2023.02"},
-					{"firmware", "1.1.0"},
-					{"buildtime", "2024-01-15T10:30:00Z"},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
-		case "info":
-			response := map[string]interface{}{
-				"response": map[string]interface{}{
-					"network": []map[string]string{
-						{"device": "eth0", "ip": "192.168.1.100", "mac": "00:11:22:33:44:55"},
-					},
-					"storage": []map[string]interface{}{
-						{"name": "bmc", "total": 1073741824, "free": 536870912, "use": 536870912},
-					},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
-		case "power":
-			response := map[string]interface{}{
-				"response": [][]interface{}{
-					{"node1", float64(1)},
-					{"node2", float64(0)},
-					{"node3", float64(1)},
-					{"node4", float64(0)},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		switch r.URL.Path {
+		case "/api/bmc/about":
+			hiveJSON(w, aboutDocument{API: "1.0", Version: "1.1.0", BmcdVersion: "2.0.5", Buildroot: "2023.02", Buildtime: "2024-01-15T10:30:00Z"})
+		case "/api/bmc/info":
+			hiveJSON(w, hiveInfo())
+		case "/api/bmc/power":
+			hiveJSON(w, hivePower("1", "0", "1", "0"))
 		default:
 			w.WriteHeader(http.StatusBadRequest)
 		}
@@ -225,13 +192,11 @@ func TestDataSourceInfoRead_Success(t *testing.T) {
 
 func TestDataSourceInfoRead_AboutAPIError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "about" {
+		if r.URL.Path == "/api/bmc/about" {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"response": {}}`))
+		hiveJSON(w, hiveInfo())
 	}))
 	defer server.Close()
 
@@ -251,18 +216,13 @@ func TestDataSourceInfoRead_AboutAPIError(t *testing.T) {
 
 func TestDataSourceInfoRead_InfoAPIError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		switch query.Get("type") {
-		case "about":
-			response := map[string]interface{}{
-				"response": [][]interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
-		case "info":
+		switch r.URL.Path {
+		case "/api/bmc/about":
+			hiveJSON(w, aboutDocument{API: "1.0"})
+		case "/api/bmc/info":
 			w.WriteHeader(http.StatusInternalServerError)
 		default:
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response": {}}`))
+			hiveJSON(w, hivePower("0", "0", "0", "0"))
 		}
 	}))
 	defer server.Close()
@@ -283,22 +243,12 @@ func TestDataSourceInfoRead_InfoAPIError(t *testing.T) {
 
 func TestDataSourceInfoRead_PowerAPIError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		switch query.Get("type") {
-		case "about":
-			response := map[string]interface{}{
-				"response": [][]interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
-		case "info":
-			response := map[string]interface{}{
-				"response": map[string]interface{}{
-					"network": []interface{}{},
-					"storage": []interface{}{},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
-		case "power":
+		switch r.URL.Path {
+		case "/api/bmc/about":
+			hiveJSON(w, aboutDocument{API: "1.0"})
+		case "/api/bmc/info":
+			hiveJSON(w, boardInfoDocument{})
+		case "/api/bmc/power":
 			w.WriteHeader(http.StatusInternalServerError)
 		default:
 			w.WriteHeader(http.StatusOK)
@@ -328,83 +278,52 @@ func TestFetchBMCAbout_Success(t *testing.T) {
 			t.Errorf("expected Authorization 'Bearer test-token', got '%s'", auth)
 		}
 
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"api", "1.0"},
-				{"version", "2.0.5"},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, aboutDocument{API: "1.0", Version: "2.0.5"})
 	}))
 	defer server.Close()
 
-	result, err := fetchBMCAbout(server.URL, "test-token")
+	result, err := fetchBMCAboutEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-
-	// Verify we got valid JSON data
-	aboutMap := parseAboutResponse(result)
-	if len(aboutMap) != 2 {
-		t.Errorf("expected 2 response items, got %d", len(aboutMap))
+	if result.API != "1.0" || result.Version != "2.0.5" {
+		t.Errorf("about = %#v", result)
 	}
 }
 
 func TestFetchBMCInfo_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": map[string]interface{}{
-				"network": []map[string]string{
-					{"device": "eth0", "ip": "192.168.1.100", "mac": "00:11:22:33:44:55"},
-				},
-				"storage": []map[string]interface{}{
-					{"name": "bmc", "total": 1073741824, "free": 536870912, "use": 536870912},
-				},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveInfo())
 	}))
 	defer server.Close()
 
-	result, err := fetchBMCInfo(server.URL, "test-token")
+	result, err := fetchBMCInfoEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-
-	// Verify we got valid JSON data by parsing it
-	network, storage := parseInfoResponse(result)
-	if len(network) != 1 {
-		t.Errorf("expected 1 network interface, got %d", len(network))
+	if len(result.IP) != 1 {
+		t.Errorf("expected 1 network interface, got %d", len(result.IP))
 	}
-	if len(storage) != 1 {
-		t.Errorf("expected 1 storage device, got %d", len(storage))
+	if len(result.Storage) != 1 {
+		t.Errorf("expected 1 storage device, got %d", len(result.Storage))
 	}
 }
 
 func TestFetchBMCPower_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hivePower("1", "0", "0", "0"))
 	}))
 	defer server.Close()
 
-	result, err := fetchBMCPower(server.URL, "test-token")
+	result, err := getPowerStatusEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Verify we got valid JSON data by parsing it
-	// Note: parsePowerResponseForInfo always returns 4 nodes with default false values
-	powerMap := parsePowerResponseForInfo(result)
+	powerMap := parsePowerStatus(result)
 	if len(powerMap) != 4 {
 		t.Errorf("expected 4 response items (all nodes), got %d", len(powerMap))
 	}
-	// Verify the values we set
 	if powerMap["node1"] != true {
 		t.Errorf("expected node1 to be true")
 	}
@@ -417,17 +336,12 @@ func TestSetAboutData(t *testing.T) {
 	d := dataSourceInfo()
 	rd := d.TestResourceData()
 
-	// Create JSON data for the response
-	responseData := [][]interface{}{
-		{"api", "1.0"},
-		{"version", "2.0.5"},
-		{"buildroot", "2023.02"},
-		{"firmware", "1.1.0"},
-		{"buildtime", "2024-01-15T10:30:00Z"},
-	}
-	jsonData, _ := json.Marshal(responseData)
-	aboutData := &bmcAboutResponse{
-		Response: json.RawMessage(jsonData),
+	aboutData := &aboutDocument{
+		API:         "1.0",
+		Version:     "1.1.0",
+		BmcdVersion: "2.0.5",
+		Buildroot:   "2023.02",
+		Buildtime:   "2024-01-15T10:30:00Z",
 	}
 
 	err := setAboutData(rd, aboutData)
@@ -452,58 +366,12 @@ func TestSetAboutData(t *testing.T) {
 	}
 }
 
-func TestSetPowerData_BoolValues(t *testing.T) {
-	d := dataSourceInfo()
-	rd := d.TestResourceData()
-
-	// Create JSON data for the response
-	responseData := [][]interface{}{
-		{"node1", true},
-		{"node2", false},
-	}
-	jsonData, _ := json.Marshal(responseData)
-	powerData := &bmcPowerResponse{
-		Response: json.RawMessage(jsonData),
-	}
-
-	err := setPowerData(rd, powerData)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	nodes := rd.Get("nodes").(map[string]interface{})
-	if nodes["node1"] != true {
+func TestParsePowerStatusForInfo(t *testing.T) {
+	nodes := parsePowerStatus([]nodePower{{Node1: "1", Node2: "0", Node3: "1", Node4: "0"}})
+	if !nodes["node1"] {
 		t.Errorf("expected node1 to be true")
 	}
-	if nodes["node2"] != false {
-		t.Errorf("expected node2 to be false")
-	}
-}
-
-func TestSetPowerData_NumericValues(t *testing.T) {
-	d := dataSourceInfo()
-	rd := d.TestResourceData()
-
-	// Create JSON data for the response
-	responseData := [][]interface{}{
-		{"node1", float64(1)},
-		{"node2", float64(0)},
-	}
-	jsonData, _ := json.Marshal(responseData)
-	powerData := &bmcPowerResponse{
-		Response: json.RawMessage(jsonData),
-	}
-
-	err := setPowerData(rd, powerData)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	nodes := rd.Get("nodes").(map[string]interface{})
-	if nodes["node1"] != true {
-		t.Errorf("expected node1 to be true")
-	}
-	if nodes["node2"] != false {
+	if nodes["node2"] {
 		t.Errorf("expected node2 to be false")
 	}
 }

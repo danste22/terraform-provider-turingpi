@@ -151,49 +151,19 @@ func TestReadUART_ServerError(t *testing.T) {
 func TestExtractUARTOutput(t *testing.T) {
 	tests := []struct {
 		name     string
-		response uartReadResponse
+		response string
 		want     string
 	}{
-		{
-			name: "uart key",
-			response: uartReadResponse{
-				Response: [][]interface{}{{"uart", "test output"}},
-			},
-			want: "test output",
-		},
-		{
-			name: "output key",
-			response: uartReadResponse{
-				Response: [][]interface{}{{"output", "boot messages"}},
-			},
-			want: "boot messages",
-		},
-		{
-			name: "data key",
-			response: uartReadResponse{
-				Response: [][]interface{}{{"data", "serial data"}},
-			},
-			want: "serial data",
-		},
-		{
-			name: "empty response",
-			response: uartReadResponse{
-				Response: [][]interface{}{},
-			},
-			want: "",
-		},
-		{
-			name: "fallback to first string",
-			response: uartReadResponse{
-				Response: [][]interface{}{{"raw output here"}},
-			},
-			want: "raw output here",
-		},
+		{name: "uart key", response: `{"response":[{"uart":"test output"}]}`, want: "test output"},
+		{name: "output key", response: `{"response":[{"output":"boot messages"}]}`, want: "boot messages"},
+		{name: "data key", response: `{"response":[{"data":"serial data"}]}`, want: "serial data"},
+		{name: "empty response", response: `{"response":[]}`, want: ""},
+		{name: "plain text", response: "raw output here", want: "raw output here"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := extractUARTOutput(tt.response)
+			got := extractUARTOutput([]byte(tt.response))
 			if got != tt.want {
 				t.Errorf("extractUARTOutput() = %q, want %q", got, tt.want)
 			}

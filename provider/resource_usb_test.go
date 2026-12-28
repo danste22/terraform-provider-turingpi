@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -150,123 +149,58 @@ func TestGetUSBAPIMode(t *testing.T) {
 func TestParseUSBStatus(t *testing.T) {
 	tests := []struct {
 		name          string
-		responseData  interface{}
+		response      []usbState
 		expectedMode  string
 		expectedNode  int
 		expectedRoute string
 	}{
 		{
-			name: "host_usb-a_node1",
-			responseData: [][]interface{}{
-				{"mode", "Host"},
-				{"node", float64(0)},
-				{"route", "USB-A"},
-			},
+			name:          "host_usb-a_node1",
+			response:      []usbState{{Mode: "Host", Node: "Node 1", Route: "USB-A"}},
 			expectedMode:  "host",
 			expectedNode:  1,
 			expectedRoute: "usb-a",
 		},
 		{
-			name: "device_bmc_node2",
-			responseData: [][]interface{}{
-				{"mode", "Device"},
-				{"node", float64(1)},
-				{"route", "BMC"},
-			},
+			name:          "device_bmc_node2",
+			response:      []usbState{{Mode: "Device", Node: "Node 2", Route: "BMC"}},
 			expectedMode:  "device",
 			expectedNode:  2,
 			expectedRoute: "bmc",
 		},
 		{
-			name: "lowercase_values",
-			responseData: [][]interface{}{
-				{"mode", "host"},
-				{"node", float64(2)},
-				{"route", "bmc"},
-			},
+			name:          "lowercase_values",
+			response:      []usbState{{Mode: "host", Node: "node3", Route: "bmc"}},
 			expectedMode:  "host",
 			expectedNode:  3,
 			expectedRoute: "bmc",
 		},
 		{
-			name: "usb20_route",
-			responseData: [][]interface{}{
-				{"mode", "Host"},
-				{"node", float64(3)},
-				{"route", "USB-2.0"},
-			},
+			name:          "usb20_route",
+			response:      []usbState{{Mode: "Host", Node: "Node 4", Route: "USB-2.0"}},
 			expectedMode:  "host",
 			expectedNode:  4,
 			expectedRoute: "usb-a",
 		},
 		{
 			name:          "empty_response",
-			responseData:  [][]interface{}{},
+			response:      nil,
 			expectedMode:  "host",
 			expectedNode:  1,
 			expectedRoute: "usb-a",
 		},
-		// BMC 2.0.x format tests (result array with object values)
 		{
-			name: "bmc_2_0_x_format_device_node2",
-			responseData: []map[string]interface{}{
-				{
-					"result": []interface{}{
-						map[string]interface{}{
-							"mode":  "Device",
-							"node":  "Node 2",
-							"route": "UsbA",
-						},
-					},
-				},
-			},
+			name:          "usba_alias",
+			response:      []usbState{{Mode: "Device", Node: "Node 2", Route: "UsbA"}},
 			expectedMode:  "device",
 			expectedNode:  2,
 			expectedRoute: "usb-a",
-		},
-		{
-			name: "bmc_2_0_x_format_host_node1",
-			responseData: []map[string]interface{}{
-				{
-					"result": []interface{}{
-						map[string]interface{}{
-							"mode":  "Host",
-							"node":  "Node 1",
-							"route": "UsbA",
-						},
-					},
-				},
-			},
-			expectedMode:  "host",
-			expectedNode:  1,
-			expectedRoute: "usb-a",
-		},
-		{
-			name: "bmc_2_0_x_format_bmc_route",
-			responseData: []map[string]interface{}{
-				{
-					"result": []interface{}{
-						map[string]interface{}{
-							"mode":  "Device",
-							"node":  "Node 3",
-							"route": "BMC",
-						},
-					},
-				},
-			},
-			expectedMode:  "device",
-			expectedNode:  3,
-			expectedRoute: "bmc",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			jsonData, _ := json.Marshal(tt.responseData)
-			response := &usbStatusResponse{
-				Response: json.RawMessage(jsonData),
-			}
-			mode, node, route := parseUSBStatus(response)
+			mode, node, route := parseUSBStatus(tt.response)
 
 			if mode != tt.expectedMode {
 				t.Errorf("expected mode %s, got %s", tt.expectedMode, mode)
@@ -286,23 +220,20 @@ func TestSetUSBMode_Success(t *testing.T) {
 	var capturedAuth string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		capturedURL = r.URL.String()
+		capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
 		capturedAuth = r.Header.Get("Authorization")
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
-	err := setUSBMode(server.URL, "test-token", 1, 0)
+	err := setUSBModeEP(server.URL, "test-token", 1, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	// Verify URL contains correct parameters (node 1 -> 0 in API)
-	if !strings.Contains(capturedURL, "opt=set") {
-		t.Error("URL should contain opt=set")
-	}
-	if !strings.Contains(capturedURL, "type=usb") {
-		t.Error("URL should contain type=usb")
+	if !strings.Contains(capturedURL, "/api/bmc/usb") {
+		t.Error("URL should contain /api/bmc/usb")
 	}
 	if !strings.Contains(capturedURL, "mode=0") {
 		t.Error("URL should contain mode=0")
@@ -333,12 +264,12 @@ func TestSetUSBMode_DifferentNodes(t *testing.T) {
 			var capturedURL string
 
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				capturedURL = r.URL.String()
-				w.WriteHeader(http.StatusOK)
+				capturedURL = r.URL.Path + "?" + requestParams(r).Encode()
+				w.WriteHeader(http.StatusNoContent)
 			}))
 			defer server.Close()
 
-			err := setUSBMode(server.URL, "test-token", tt.inputNode, 0)
+			err := setUSBModeEP(server.URL, "test-token", tt.inputNode, 0)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -357,7 +288,7 @@ func TestSetUSBMode_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := setUSBMode(server.URL, "test-token", 1, 0)
+	err := setUSBModeEP(server.URL, "test-token", 1, 0)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -365,27 +296,14 @@ func TestSetUSBMode_APIError(t *testing.T) {
 
 func TestGetUSBStatus_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Verify it's a GET request to the correct endpoint
-		if !strings.Contains(r.URL.String(), "opt=get") {
-			t.Error("expected opt=get in URL")
+		if r.Method != http.MethodGet || r.URL.Path != "/api/bmc/usb" {
+			t.Errorf("expected GET /api/bmc/usb, got %s %s", r.Method, r.URL.Path)
 		}
-		if !strings.Contains(r.URL.String(), "type=usb") {
-			t.Error("expected type=usb in URL")
-		}
-
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Host"},
-				{"node", float64(0)},
-				{"route", "USB-A"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Host", "Node 1", "USB-A"))
 	}))
 	defer server.Close()
 
-	result, err := getUSBStatus(server.URL, "test-token")
+	result, err := getUSBStatusEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -409,7 +327,7 @@ func TestGetUSBStatus_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := getUSBStatus(server.URL, "test-token")
+	_, err := getUSBStatusEP(server.URL, "test-token")
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -417,20 +335,11 @@ func TestGetUSBStatus_APIError(t *testing.T) {
 
 func TestResourceUSBCreate_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "opt=set") {
-			w.WriteHeader(http.StatusOK)
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		// GET request for reading back state
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Host"},
-				{"node", float64(0)},
-				{"route", "USB-A"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Host", "Node 1", "USB-A"))
 	}))
 	defer server.Close()
 
@@ -475,19 +384,19 @@ func TestResourceUSBCreate_DifferentModes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.mode+"_"+tt.route, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if strings.Contains(r.URL.String(), "opt=set") {
-					w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodPost {
+					w.WriteHeader(http.StatusNoContent)
 					return
 				}
-				response := map[string]interface{}{
-					"response": [][]interface{}{
-						{"mode", tt.mode},
-						{"node", float64(0)},
-						{"route", tt.route},
-					},
+				route := "USB-A"
+				if tt.route == "bmc" {
+					route = "BMC"
 				}
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(response)
+				mode := "Host"
+				if tt.mode == "device" {
+					mode = "Device"
+				}
+				hiveJSON(w, hiveUSB(mode, "Node 1", route))
 			}))
 			defer server.Close()
 
@@ -513,15 +422,7 @@ func TestResourceUSBCreate_DifferentModes(t *testing.T) {
 
 func TestResourceUSBRead_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Device"},
-				{"node", float64(1)},
-				{"route", "BMC"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Device", "Node 2", "BMC"))
 	}))
 	defer server.Close()
 
@@ -569,25 +470,16 @@ func TestResourceUSBUpdate_ChangesMode(t *testing.T) {
 	var capturedMode string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "opt=set") {
-			// Capture the mode from the URL
-			if strings.Contains(r.URL.String(), "mode=1") {
+		if r.Method == http.MethodPost {
+			if requestParams(r).Get("mode") == "1" {
 				capturedMode = "device"
-			} else if strings.Contains(r.URL.String(), "mode=0") {
+			} else if requestParams(r).Get("mode") == "0" {
 				capturedMode = "host"
 			}
-			w.WriteHeader(http.StatusOK)
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"mode", "Device"},
-				{"node", float64(0)},
-				{"route", "USB-A"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveUSB("Device", "Node 1", "USB-A"))
 	}))
 	defer server.Close()
 

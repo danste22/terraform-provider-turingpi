@@ -17,8 +17,8 @@ func TestResetNetwork(t *testing.T) {
 	}{
 		{
 			name:           "successful reset",
-			serverResponse: http.StatusOK,
-			serverBody:     `{"response":[[{"result":"ok"}]]}`,
+			serverResponse: http.StatusNoContent,
+			serverBody:     ``,
 			wantErr:        false,
 		},
 		{
@@ -43,11 +43,8 @@ func TestResetNetwork(t *testing.T) {
 				if !strings.Contains(r.URL.String(), "/api/bmc") {
 					t.Errorf("unexpected URL: %s", r.URL.String())
 				}
-				if !strings.Contains(r.URL.String(), "opt=set") {
-					t.Errorf("expected opt=set in URL: %s", r.URL.String())
-				}
-				if !strings.Contains(r.URL.String(), "type=network") {
-					t.Errorf("expected type=network in URL: %s", r.URL.String())
+				if r.URL.Path != "/api/bmc/network/reset" {
+					t.Errorf("expected /api/bmc/network/reset, got %s", r.URL.Path)
 				}
 
 				// Check authorization header
@@ -67,7 +64,7 @@ func TestResetNetwork(t *testing.T) {
 			defer func() { HTTPClient = originalClient }()
 
 			// Test the function
-			err := resetNetwork(server.URL, "test-token")
+			err := resetNetworkEP(server.URL, "test-token")
 
 			if (err != nil) != tt.wantErr {
 				t.Errorf("resetNetwork() error = %v, wantErr %v", err, tt.wantErr)
@@ -108,10 +105,9 @@ func TestResourceNetworkResetCRUD(t *testing.T) {
 
 	// Create a mock server
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.String(), "type=network") && strings.Contains(r.URL.String(), "opt=set") {
+		if r.URL.Path == "/api/bmc/network/reset" {
 			resetCalled++
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"response":[[{"result":"ok"}]]}`))
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 

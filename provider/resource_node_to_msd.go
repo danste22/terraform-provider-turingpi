@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -46,7 +46,7 @@ func resourceNodeToMSDCreate(ctx context.Context, d *schema.ResourceData, meta i
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	if err := nodeToMSD(config.Endpoint, config.Token, node); err != nil {
+	if err := nodeToMSD(ctx, clientFromMeta(config), node); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to reboot node %d into MSD mode: %w", node, err))
 	}
 
@@ -69,7 +69,7 @@ func resourceNodeToMSDUpdate(ctx context.Context, d *schema.ResourceData, meta i
 
 	// Re-trigger if node or triggers changed
 	if d.HasChange("node") || d.HasChange("triggers") {
-		if err := nodeToMSD(config.Endpoint, config.Token, node); err != nil {
+		if err := nodeToMSD(ctx, clientFromMeta(config), node); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to reboot node %d into MSD mode: %w", node, err))
 		}
 
@@ -88,25 +88,11 @@ func resourceNodeToMSDDelete(ctx context.Context, d *schema.ResourceData, meta i
 }
 
 // nodeToMSD reboots a node into USB Mass Storage Device mode
-func nodeToMSD(endpoint, token string, node int) error {
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=node_to_msd&node=%d", endpoint, node)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func nodeToMSD(ctx context.Context, client *BMCClient, node int) error {
+	form := url.Values{}
+	form.Set("node", fmt.Sprintf("%d", node-1))
+	if err := client.PostForm(ctx, "/api/bmc/node-to-msd", form, nil); err != nil {
 		return fmt.Errorf("node %d MSD-mode request failed: %w", node, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("node %d MSD-mode request returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }

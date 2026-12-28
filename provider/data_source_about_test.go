@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -78,18 +77,8 @@ func TestDataSourceAbout_HasReadFunction(t *testing.T) {
 
 func TestDataSourceAboutRead_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "about" {
-			response := map[string]interface{}{
-				"response": [][]interface{}{
-					{"api", "1.0.0"},
-					{"version", "2.0.5"},
-					{"buildroot", "2023.02.1"},
-					{"firmware", "1.1.0"},
-					{"buildtime", "2024-01-15T10:30:00Z"},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		if r.URL.Path == "/api/bmc/about" {
+			hiveJSON(w, aboutDocument{API: "1.0.0", Version: "1.1.0", BmcdVersion: "2.0.5", Buildroot: "2023.02.1", Buildtime: "2024-01-15T10:30:00Z", Hostname: "turingpi", Kernel: "6.18"})
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -155,13 +144,7 @@ func TestDataSourceAboutRead_APIError(t *testing.T) {
 func TestDataSourceAboutRead_PartialResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Return only some fields
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"api", "1.0.0"},
-				{"version", "2.0.5"},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, aboutDocument{API: "1.0.0", BmcdVersion: "2.0.5"})
 	}))
 	defer server.Close()
 
@@ -194,10 +177,7 @@ func TestDataSourceAboutRead_PartialResponse(t *testing.T) {
 
 func TestDataSourceAboutRead_EmptyResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": [][]interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, aboutDocument{})
 	}))
 	defer server.Close()
 
@@ -222,13 +202,7 @@ func TestDataSourceAboutRead_EmptyResponse(t *testing.T) {
 
 func TestDataSourceAboutRead_InvalidResponseFormat(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Return malformed data - items with only one element
-		response := map[string]interface{}{
-			"response": [][]interface{}{
-				{"api"}, // Missing value
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		_, _ = w.Write([]byte(`{`))
 	}))
 	defer server.Close()
 
@@ -241,12 +215,7 @@ func TestDataSourceAboutRead_InvalidResponseFormat(t *testing.T) {
 	}
 
 	diags := dataSourceAboutRead(context.Background(), rd, config)
-	if diags.HasError() {
-		t.Fatalf("unexpected error for malformed response: %v", diags)
-	}
-
-	// Should not set anything for malformed items
-	if v := rd.Get("api_version").(string); v != "" {
-		t.Errorf("expected api_version '', got '%s'", v)
+	if !diags.HasError() {
+		t.Fatal("expected error for malformed JSON")
 	}
 }

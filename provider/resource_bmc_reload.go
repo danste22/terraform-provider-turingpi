@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -54,12 +53,12 @@ func resourceBMCReloadCreate(ctx context.Context, d *schema.ResourceData, meta i
 	waitForReady := d.Get("wait_for_ready").(bool)
 	readyTimeout := d.Get("ready_timeout").(int)
 
-	if err := reloadBMCDaemon(config.Endpoint, config.Token); err != nil {
+	if err := reloadBMCDaemon(ctx, clientFromMeta(config)); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to reload BMC daemon: %w", err))
 	}
 
 	if waitForReady {
-		if err := waitForBMCReady(config.Endpoint, config.Token, readyTimeout); err != nil {
+		if err := waitForBMCReady(ctx, clientFromMeta(config), readyTimeout); err != nil {
 			return diag.FromErr(fmt.Errorf("BMC daemon did not become ready after reload: %w", err))
 		}
 	}
@@ -85,12 +84,12 @@ func resourceBMCReloadUpdate(ctx context.Context, d *schema.ResourceData, meta i
 		waitForReady := d.Get("wait_for_ready").(bool)
 		readyTimeout := d.Get("ready_timeout").(int)
 
-		if err := reloadBMCDaemon(config.Endpoint, config.Token); err != nil {
+		if err := reloadBMCDaemon(ctx, clientFromMeta(config)); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to reload BMC daemon: %w", err))
 		}
 
 		if waitForReady {
-			if err := waitForBMCReady(config.Endpoint, config.Token, readyTimeout); err != nil {
+			if err := waitForBMCReady(ctx, clientFromMeta(config), readyTimeout); err != nil {
 				return diag.FromErr(fmt.Errorf("BMC daemon did not become ready after reload: %w", err))
 			}
 		}
@@ -110,25 +109,9 @@ func resourceBMCReloadDelete(ctx context.Context, d *schema.ResourceData, meta i
 }
 
 // reloadBMCDaemon triggers a daemon reload
-func reloadBMCDaemon(endpoint, token string) error {
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=reload", endpoint)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func reloadBMCDaemon(ctx context.Context, client *BMCClient) error {
+	if err := client.PostForm(ctx, "/api/bmc/reload", nil, nil); err != nil {
 		return fmt.Errorf("BMC daemon reload request failed: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("BMC daemon reload request returned status %d: %s%s", resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }

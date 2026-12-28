@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -82,12 +81,8 @@ func TestResourceUSBBoot_HasCRUDFunctions(t *testing.T) {
 
 func TestResourceUSBBootCreate_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "usb_boot" && query.Get("node") == "1" {
-			response := map[string]interface{}{
-				"response": []interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/usb-boot" && requestParams(r).Get("node") == "0" {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -156,10 +151,7 @@ func TestResourceUSBBootRead(t *testing.T) {
 
 func TestResourceUSBBootUpdate_TriggersChanged(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
@@ -181,12 +173,8 @@ func TestResourceUSBBootUpdate_TriggersChanged(t *testing.T) {
 
 func TestResourceUSBBootDelete_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "clear_usb_boot" {
-			response := map[string]interface{}{
-				"response": []interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/usb-boot/clear" {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -221,22 +209,18 @@ func TestEnableUSBBoot_Success(t *testing.T) {
 			t.Errorf("expected Authorization 'Bearer test-token', got '%s'", auth)
 		}
 
-		query := r.URL.Query()
-		if query.Get("type") != "usb_boot" {
-			t.Errorf("expected type 'usb_boot', got '%s'", query.Get("type"))
+		if r.URL.Path != "/api/bmc/usb-boot" {
+			t.Errorf("expected /api/bmc/usb-boot, got '%s'", r.URL.Path)
 		}
-		if query.Get("node") != "2" {
-			t.Errorf("expected node '2', got '%s'", query.Get("node"))
+		if requestParams(r).Get("node") != "1" {
+			t.Errorf("expected node '1', got '%s'", requestParams(r).Get("node"))
 		}
 
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
-	err := enableUSBBoot(server.URL, "test-token", 2)
+	err := enableUSBBootEP(server.URL, "test-token", 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -244,22 +228,15 @@ func TestEnableUSBBoot_Success(t *testing.T) {
 
 func TestClearUSBBoot_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") != "clear_usb_boot" {
-			t.Errorf("expected type 'clear_usb_boot', got '%s'", query.Get("type"))
-		}
-		if query.Get("node") != "3" {
-			t.Errorf("expected node '3', got '%s'", query.Get("node"))
+		if r.URL.Path != "/api/bmc/usb-boot/clear" {
+			t.Errorf("expected /api/bmc/usb-boot/clear, got '%s'", r.URL.Path)
 		}
 
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 
-	err := clearUSBBoot(server.URL, "test-token", 3)
+	err := clearUSBBootEP(server.URL, "test-token", 3)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

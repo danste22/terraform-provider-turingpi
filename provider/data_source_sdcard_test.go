@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -82,19 +81,8 @@ func TestDataSourceSDCard_HasReadFunction(t *testing.T) {
 
 func TestDataSourceSDCardRead_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "sdcard" {
-			// 32GB card with 8GB used
-			response := map[string]interface{}{
-				"response": []map[string]interface{}{
-					{
-						"total": int64(32 * 1024 * 1024 * 1024), // 32GB
-						"use":   int64(8 * 1024 * 1024 * 1024),  // 8GB
-						"free":  int64(24 * 1024 * 1024 * 1024), // 24GB
-					},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		if r.URL.Path == "/api/bmc/sdcard" {
+			hiveJSON(w, hiveSDCard(32*1024*1024*1024, 8*1024*1024*1024, 24*1024*1024*1024))
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -180,10 +168,7 @@ func TestDataSourceSDCardRead_APIError(t *testing.T) {
 
 func TestDataSourceSDCardRead_EmptyResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": []map[string]interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, []sdcardInfo{})
 	}))
 	defer server.Close()
 
@@ -209,31 +194,24 @@ func TestFetchSDCardInfo_Success(t *testing.T) {
 			t.Errorf("expected Authorization 'Bearer test-token', got '%s'", auth)
 		}
 
-		query := r.URL.Query()
-		if query.Get("type") != "sdcard" {
-			t.Errorf("expected type 'sdcard', got '%s'", query.Get("type"))
+		if r.URL.Path != "/api/bmc/sdcard" {
+			t.Errorf("expected /api/bmc/sdcard, got '%s'", r.URL.Path)
 		}
-
-		response := map[string]interface{}{
-			"response": []map[string]interface{}{
-				{"total": 1073741824, "use": 536870912, "free": 536870912},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveSDCard(1073741824, 536870912, 536870912))
 	}))
 	defer server.Close()
 
-	result, err := fetchSDCardInfo(server.URL, "test-token")
+	result, err := fetchSDCardInfoEP(server.URL, "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(result.Response) != 1 {
-		t.Errorf("expected 1 response item, got %d", len(result.Response))
+	if len(result) != 1 {
+		t.Errorf("expected 1 response item, got %d", len(result))
 	}
 
-	if result.Response[0].Total != 1073741824 {
-		t.Errorf("expected total 1073741824, got %d", result.Response[0].Total)
+	if result[0].Total != 1073741824 {
+		t.Errorf("expected total 1073741824, got %d", result[0].Total)
 	}
 }
 
@@ -244,7 +222,7 @@ func TestFetchSDCardInfo_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := fetchSDCardInfo(server.URL, "test-token")
+	_, err := fetchSDCardInfoEP(server.URL, "test-token")
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -252,12 +230,7 @@ func TestFetchSDCardInfo_APIError(t *testing.T) {
 
 func TestDataSourceSDCardRead_ZeroTotal(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": []map[string]interface{}{
-				{"total": 0, "use": 0, "free": 0},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		hiveJSON(w, hiveSDCard(0, 0, 0))
 	}))
 	defer server.Close()
 

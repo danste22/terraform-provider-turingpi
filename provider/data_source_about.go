@@ -38,55 +38,34 @@ func dataSourceAbout() *schema.Resource {
 				Computed:    true,
 				Description: "Timestamp when the BMC firmware was built.",
 			},
+			"hostname": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Board hostname.",
+			},
+			"kernel": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "BMC kernel release.",
+			},
 		},
 	}
 }
 
 func dataSourceAboutRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	config := meta.(*ProviderConfig)
-	var diags diag.Diagnostics
-
-	// Reuse the existing fetchBMCAbout function from data_source_info.go
-	aboutData, err := fetchBMCAbout(config.Endpoint, config.Token)
+	about, err := fetchBMCAbout(ctx, clientFromMeta(meta))
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("failed to fetch BMC about info: %w", err))
 	}
-
-	// Parse the response using the shared function that handles both formats
-	aboutMap := parseAboutResponse(aboutData)
-
-	if v, ok := aboutMap["api"]; ok {
-		if err := d.Set("api_version", v); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set api_version: %w", err))
-		}
+	if err := setAboutData(d, about); err != nil {
+		return diag.FromErr(err)
 	}
-	if v, ok := aboutMap["version"]; ok {
-		if err := d.Set("daemon_version", v); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set daemon_version: %w", err))
-		}
+	if err := d.Set("hostname", about.Hostname); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set hostname: %w", err))
 	}
-	if v, ok := aboutMap["buildroot"]; ok {
-		if err := d.Set("buildroot_version", v); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set buildroot_version: %w", err))
-		}
+	if err := d.Set("kernel", about.Kernel); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set kernel: %w", err))
 	}
-	if v, ok := aboutMap["firmware"]; ok {
-		if err := d.Set("firmware_version", v); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set firmware_version: %w", err))
-		}
-	}
-	// Handle both "buildtime" (legacy) and "build_version" (new) field names
-	if v, ok := aboutMap["buildtime"]; ok {
-		if err := d.Set("build_time", v); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set build_time: %w", err))
-		}
-	} else if v, ok := aboutMap["build_version"]; ok {
-		if err := d.Set("build_time", v); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set build_time: %w", err))
-		}
-	}
-
 	d.SetId("turingpi-about")
-
-	return diags
+	return nil
 }

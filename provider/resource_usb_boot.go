@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
-	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -64,7 +64,7 @@ func resourceUSBBootCreate(ctx context.Context, d *schema.ResourceData, meta int
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	if err := enableUSBBoot(config.Endpoint, config.Token, node); err != nil {
+	if err := enableUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to enable USB boot for node %d: %w", node, err))
 	}
 
@@ -87,7 +87,7 @@ func resourceUSBBootUpdate(ctx context.Context, d *schema.ResourceData, meta int
 
 	// Re-enable if node or triggers changed
 	if d.HasChange("node") || d.HasChange("triggers") {
-		if err := enableUSBBoot(config.Endpoint, config.Token, node); err != nil {
+		if err := enableUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to enable USB boot for node %d: %w", node, err))
 		}
 
@@ -104,7 +104,7 @@ func resourceUSBBootDelete(ctx context.Context, d *schema.ResourceData, meta int
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	if err := clearUSBBoot(config.Endpoint, config.Token, node); err != nil {
+	if err := clearUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to clear USB boot for node %d: %w", node, err))
 	}
 
@@ -112,50 +112,18 @@ func resourceUSBBootDelete(ctx context.Context, d *schema.ResourceData, meta int
 	return nil
 }
 
-// enableUSBBoot enables USB boot mode for a node
-func enableUSBBoot(endpoint, token string, node int) error {
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=usb_boot&node=%d", endpoint, node)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func enableUSBBoot(ctx context.Context, client *BMCClient, node int) error {
+	form := url.Values{}
+	form.Set("node", fmt.Sprintf("%d", node-1))
+	if err := client.PostForm(ctx, "/api/bmc/usb-boot", form, nil); err != nil {
 		return fmt.Errorf("USB boot enable request for node %d failed: %w", node, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("USB boot enable request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }
 
-// clearUSBBoot clears USB boot status for a node
-func clearUSBBoot(endpoint, token string, node int) error {
-	url := fmt.Sprintf("%s/api/bmc?opt=set&type=clear_usb_boot&node=%d", endpoint, node)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := HTTPClient.Do(req)
-	if err != nil {
+func clearUSBBoot(ctx context.Context, client *BMCClient, node int) error {
+	if err := client.PostForm(ctx, "/api/bmc/usb-boot/clear", nil, nil); err != nil {
 		return fmt.Errorf("USB boot clear request for node %d failed: %w", node, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body := []byte(responseBody(resp))
-		return fmt.Errorf("USB boot clear request for node %d returned status %d: %s%s", node, resp.StatusCode, body, authHint(resp.StatusCode))
-	}
-
 	return nil
 }

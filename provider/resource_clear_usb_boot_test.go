@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -82,12 +81,8 @@ func TestResourceClearUSBBoot_HasCRUDFunctions(t *testing.T) {
 
 func TestResourceClearUSBBootCreate_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		if query.Get("type") == "clear_usb_boot" && query.Get("node") == "1" {
-			response := map[string]interface{}{
-				"response": []interface{}{},
-			}
-			_ = json.NewEncoder(w).Encode(response)
+		if r.Method == http.MethodPost && r.URL.Path == "/api/bmc/usb-boot/clear" {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -156,10 +151,7 @@ func TestResourceClearUSBBootRead(t *testing.T) {
 
 func TestResourceClearUSBBootUpdate_TriggersChanged(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		response := map[string]interface{}{
-			"response": []interface{}{},
-		}
-		_ = json.NewEncoder(w).Encode(response)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
 

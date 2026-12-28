@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -12,15 +11,7 @@ import (
 
 func TestCheckPowerStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := map[string]interface{}{
-			"response": [][]interface{}{
-				{"node1", float64(1)},
-				{"node2", float64(0)},
-				{"node3", float64(1)},
-				{"node4", float64(0)},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(resp)
+		hiveJSON(w, hivePower("1", "0", "1", "0"))
 	}))
 	defer server.Close()
 
@@ -119,10 +110,10 @@ func TestCheckBootStatus_NodeInURL(t *testing.T) {
 		node         int
 		expectedNode string
 	}{
-		{1, "1"},
-		{2, "2"},
-		{3, "3"},
-		{4, "4"},
+		{1, "0"},
+		{2, "1"},
+		{3, "2"},
+		{4, "3"},
 	}
 
 	for _, tc := range testCases {
@@ -208,8 +199,8 @@ func TestCheckBootStatus_URLConstruction(t *testing.T) {
 		t.Errorf("expected query to contain type=uart, got %s", capturedQuery)
 	}
 
-	if !strings.Contains(capturedQuery, "node=2") {
-		t.Errorf("expected query to contain node=2, got %s", capturedQuery)
+	if !strings.Contains(capturedQuery, "node=1") {
+		t.Errorf("expected query to contain node=1, got %s", capturedQuery)
 	}
 }
 

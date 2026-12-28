@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Compile, test, lint, and scan run in the Docker check image (`docker/check.Dockerfile`, `scripts/docker-run.sh`, `scripts/docker-check.sh`). Named volumes `turingpi-go-mod` and `turingpi-go-build` cache the Go module and build caches. The host is for editing, git, and Docker only.
+- The check image starts from `golang:1.26.3-bookworm` and pins Terraform 1.15.3, OpenTofu 1.12.0, golangci-lint v2.6.2, gosec v2.22.11, TFLint v0.59.1, terraform-docs v0.20.0, and Trivy 0.77.0.
+- Makefile targets run through the check image. `CURRENT_VERSION` no longer uses GNU `grep -oP`.
+
 ## [1.7.2] - 2026-08-07
 
 ### Fixed

@@ -1,36 +1,44 @@
-.PHONY: build test lint clean install fmt vet release release-prep
+.PHONY: build test lint clean install fmt vet release release-prep docker-check docker-run
 
 BINARY_NAME=terraform-provider-turingpi
 VERSION?=1.0.0
 # Extract current version from README (more reliable than git tags)
-CURRENT_VERSION=$(shell grep -oP 'version = "\K[0-9]+\.[0-9]+\.[0-9]+' README.md | head -1)
-GOOS?=$(shell go env GOOS)
-GOARCH?=$(shell go env GOARCH)
+CURRENT_VERSION=$(shell sed -n 's/.*version = "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' README.md | head -1)
+DOCKER_RUN=./scripts/docker-run.sh
+GOOS?=linux
+GOARCH?=amd64
 PLUGIN_DIR=~/.terraform.d/plugins/local/turingpi/turingpi/$(VERSION)/$(GOOS)_$(GOARCH)
 
 default: build
 
+# All compile, test, and lint work runs in the check image.
 build:
-	go build -o $(BINARY_NAME)
+	$(DOCKER_RUN) go build -o $(BINARY_NAME)
 
 test:
-	go test -v ./...
+	$(DOCKER_RUN) go test -v ./...
 
 test-race:
-	go test -v -race ./...
+	$(DOCKER_RUN) go test -v -race ./...
 
 test-cover:
-	go test -v -race -coverprofile=coverage.out ./...
-	go tool cover -html=coverage.out -o coverage.html
+	$(DOCKER_RUN) go test -v -race -coverprofile=coverage.out ./...
+	$(DOCKER_RUN) go tool cover -html=coverage.out -o coverage.html
 
 lint:
-	go run github.com/golangci/golangci-lint/cmd/golangci-lint@latest run
+	$(DOCKER_RUN) golangci-lint run
 
 fmt:
-	go fmt ./...
+	$(DOCKER_RUN) go fmt ./...
 
 vet:
-	go vet ./...
+	$(DOCKER_RUN) go vet ./...
+
+docker-check:
+	./scripts/docker-check.sh
+
+docker-run:
+	$(DOCKER_RUN) $(CMD)
 
 clean:
 	rm -f $(BINARY_NAME)
@@ -44,10 +52,10 @@ uninstall:
 	rm -rf ~/.terraform.d/plugins/local/turingpi
 
 tidy:
-	go mod tidy
+	$(DOCKER_RUN) go mod tidy
 
 deps:
-	go mod download
+	$(DOCKER_RUN) go mod download
 
 all: fmt vet lint test build
 

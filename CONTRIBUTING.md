@@ -10,18 +10,17 @@ Thank you for your interest in contributing to this project!
 
 ## Development Setup
 
+Compile, test, lint, and scan inside Docker. Do not install the Go or Terraform toolchain on the host.
+
 ```bash
-# Install dependencies
-go mod tidy
+# Build the check image and run the CI jobs
+./scripts/docker-check.sh
 
-# Build
-go build -o terraform-provider-turingpi
-
-# Run tests
-go test -v ./...
-
-# Run tests with race detection
-go test -v -race ./...
+# Or one command at a time
+./scripts/docker-run.sh go mod tidy
+./scripts/docker-run.sh go build -o terraform-provider-turingpi
+./scripts/docker-run.sh go test -v ./...
+./scripts/docker-run.sh go test -v -race ./...
 ```
 
 ## Pre-commit Hooks

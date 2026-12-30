@@ -62,7 +62,9 @@ The public API pages and hive 2.59.0 disagree in these places. Hive wins.
 - The overview still says requests from the board skip authentication. Hive requires a token; on-board `tpi` uses the local token.
 - OpenAPI text for some node parameters says 1-4. Hive `get_node_param` is 0-indexed (`0..3`). The provider continues to accept Terraform node IDs 1-4 and sends 0-3.
 
-Syslog (`GET`/`PUT /api/bmc/syslog`) is not on hive 2.59.0, so this provider does not implement it.
+Syslog (`GET`/`PUT /api/bmc/syslog`) is not on hive 2.60.0, so this provider does not implement it.
+
+Hive 2.60.0 adds OTLP log export. Use `turingpi_otlp` and `turingpi_otlp_test` on that firmware. Header values are sensitive and are never read back.
 
 ## Out of Terraform
 

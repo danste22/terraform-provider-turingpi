@@ -20,8 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Data sources: `health`, `nodes`, `storage`, `access`, `config`, `hostname`, `thermal`, `network`, `sdcard_files`, firmware catalogue, network address/switch/QoS, `ntp`, `cooling`, TLS, SSH keys.
-- Resources: `hostname`, `config`, `ntp`, `cooling`, `password`, `ssh_keys`, `client_ca`, `tls_certificate`, `tls_acme`, `backup`, `storage_repair`, `sdcard_format`, `usb_node1`, `firmware`, `firmware_sources`, `network_address`, `network_switch`, `network_switch_qos`.
+- Data sources: `health`, `nodes`, `storage`, `access`, `config`, `hostname`, `thermal`, `network`, `sdcard_files`, firmware catalogue, network address/switch/QoS, `ntp`, `cooling`, TLS, SSH keys, `otlp`.
+- Resources: `hostname`, `config`, `ntp`, `cooling`, `password`, `ssh_keys`, `client_ca`, `tls_certificate`, `tls_acme`, `backup`, `storage_repair`, `sdcard_format`, `usb_node1`, `firmware`, `firmware_sources`, `network_address`, `network_switch`, `network_switch_qos`, `otlp`, `otlp_test`.
 
 ### Removed
 

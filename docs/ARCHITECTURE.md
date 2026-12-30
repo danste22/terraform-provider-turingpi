@@ -393,7 +393,7 @@ sequenceDiagram
 
 ## API Endpoints Reference
 
-v2 talks to bmcd hive 2.59.0 path form. Success is bare JSON or `204`. A refusal is `application/problem+json`.
+v2 talks to bmcd hive path form. Success is bare JSON or `204`. A refusal is `application/problem+json`. OTLP needs hive 2.60.0.
 
 | Endpoint | Method | Purpose | Auth |
 |----------|--------|---------|------|
@@ -407,6 +407,8 @@ v2 talks to bmcd hive 2.59.0 path form. Success is bare JSON or `204`. A refusal
 | `/api/bmc/reload` | POST | Restart the daemon | Bearer |
 | `/api/bmc/hostname` | GET, POST | Read or set the board name | Bearer |
 | `/api/bmc/ntp` | GET, POST | Read or replace time sources | Bearer |
+| `/api/bmc/otlp` | GET, PUT | Read or set OTLP log export | Bearer |
+| `/api/bmc/otlp/test` | POST | Send one OTLP test record | Bearer |
 | `/api/bmc/cooling` | GET, POST | Read or set a fan step | Bearer |
 | `/api/bmc/sdcard` | GET | SD card size and free space | Bearer |
 | `/api/bmc/sdcard/files` | GET | Files on the SD card | Bearer |
@@ -510,7 +512,8 @@ terraform-provider-turingpi/
 │   ├── resource_access.go              # Password, SSH keys, client CA
 │   ├── resource_tls.go                 # Certificate and ACME
 │   ├── resource_actions.go             # Backup, repair, format, USB node 1
-│   └── resource_firmware.go            # Catalogue firmware
+│   ├── resource_firmware.go            # Catalogue firmware
+│   └── resource_otlp.go                # OTLP log export
 ├── docs/
 │   ├── index.md                         # Registry documentation
 │   ├── data-sources/                    # Data source documentation

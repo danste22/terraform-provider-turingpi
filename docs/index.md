@@ -15,7 +15,7 @@ v2.0.0 requires that firmware. See the migration guide in the provider repositor
 
 - Node power, flash, USB routing, USB boot, and UART
 - BMC firmware catalogue install, or local `.tpu` upload
-- Board hostname, NTP, cooling, config, and backup
+- Board hostname, NTP, cooling, config, backup, and OTLP log export
 - Access and TLS, including password, SSH keys, client CA, certificate, and ACME
 - Network address and switch apply with confirm and revert
 - SD card status, format, and storage repair
@@ -104,6 +104,7 @@ provider "turingpi" {}
 - [turingpi_tls_certificate](data-sources/tls_certificate.md) - Served certificate metadata
 - [turingpi_tls_acme](data-sources/tls_acme.md) - ACME settings
 - [turingpi_ssh_keys](data-sources/ssh_keys.md) - SSH keys
+- [turingpi_otlp](data-sources/otlp.md) - OTLP log export
 
 ## Resources
 
@@ -136,4 +137,6 @@ provider "turingpi" {}
 - [turingpi_network_reset](resources/network_reset.md) - Switch reset
 - [turingpi_bmc_reboot](resources/bmc_reboot.md) - BMC reboot
 - [turingpi_bmc_reload](resources/bmc_reload.md) - BMC daemon reload
+- [turingpi_otlp](resources/otlp.md) - OTLP log export
+- [turingpi_otlp_test](resources/otlp_test.md) - OTLP test record
 - [turingpi_node](resources/node.md) - Deprecated combined node resource

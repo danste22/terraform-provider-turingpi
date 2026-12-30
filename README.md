@@ -37,7 +37,7 @@ v2.0.0 requires that firmware. Stock and upstream BMC firmware are not supported
 - **USB and boot modes.** Route USB, enable USB boot, reboot a node into mass-storage mode, and clear USB boot.
 - **UART.** Read a node's serial buffer, or write a command to it.
 - **BMC firmware.** Stage a catalogue version, or upload a local `.tpu`.
-- **Board settings.** Hostname, NTP, cooling, config export and apply, and backup.
+- **Board settings.** Hostname, NTP, cooling, config export and apply, backup, and OTLP log export.
 - **Access and TLS.** Password, SSH keys, client CA, HTTPS certificate, and ACME. Secrets stay out of read-back state.
 - **Network.** Board address and switch layout, with confirm and revert. Switch QoS and a switch reset.
 - **Storage.** SD card status and files, SD card format, and storage repair.
@@ -192,6 +192,7 @@ output "health" {
 | [`turingpi_tls_certificate`](docs/data-sources/tls_certificate.md) | Served certificate metadata |
 | [`turingpi_tls_acme`](docs/data-sources/tls_acme.md) | ACME settings without secrets |
 | [`turingpi_ssh_keys`](docs/data-sources/ssh_keys.md) | SSH keys root trusts |
+| [`turingpi_otlp`](docs/data-sources/otlp.md) | OTLP log export settings without header values |
 
 ## Resources
 
@@ -244,6 +245,8 @@ resource "turingpi_hostname" "board" {
 | [`turingpi_network_reset`](docs/resources/network_reset.md) | Reset the network switch |
 | [`turingpi_bmc_reboot`](docs/resources/bmc_reboot.md) | Reboot the BMC |
 | [`turingpi_bmc_reload`](docs/resources/bmc_reload.md) | Restart the BMC daemon |
+| [`turingpi_otlp`](docs/resources/otlp.md) | Send BMC logs to an OTLP/HTTP collector |
+| [`turingpi_otlp_test`](docs/resources/otlp_test.md) | Send one OTLP test record |
 | [`turingpi_node`](docs/resources/node.md) | Deprecated. Compose `turingpi_power` and `turingpi_flash` instead. |
 
 `firmware_file` on `turingpi_flash` is deprecated. The BMC can report that upload as finished before the eMMC write ends. Prefer `firmware_url`.

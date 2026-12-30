@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `turingpi_k3s_cluster`, `turingpi_talos_cluster`, and the Helm, SSH, and Kubernetes dependencies they used.
 - Legacy `?opt=&type=` calls that have a path-form successor.
 - Stock and upstream firmware support.
+- Unused test wrappers in `provider/compat.go`, unused `logout` and `GetRaw` helpers, the Talos image workflow, unused cluster button assets, and the historical cluster design in `docs/FUTURE_MODULES.md`.
 
 ### Dependencies
 

@@ -211,7 +211,7 @@ func TestNodeToMSD_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := nodeToMSDEP(server.URL, "test-token", 2)
+	err := nodeToMSD(context.Background(), bmcAPI(server.URL, "test-token"), 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestNodeToMSD_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := nodeToMSDEP(server.URL, "test-token", 1)
+	err := nodeToMSD(context.Background(), bmcAPI(server.URL, "test-token"), 1)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

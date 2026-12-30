@@ -91,7 +91,7 @@ func TestRebootBMC(t *testing.T) {
 			HTTPClient = server.Client()
 			defer func() { HTTPClient = originalClient }()
 
-			err := rebootBMCEP(server.URL, "test-token")
+			err := rebootBMC(context.Background(), bmcAPI(server.URL, "test-token"))
 
 			if (err != nil) != tt.wantErr {
 				t.Errorf("rebootBMC() error = %v, wantErr %v", err, tt.wantErr)
@@ -140,7 +140,7 @@ func TestCheckBMCReady(t *testing.T) {
 			HTTPClient = server.Client()
 			defer func() { HTTPClient = originalClient }()
 
-			ready := checkBMCReadyEP(server.URL, "test-token")
+			ready := checkBMCReady(context.Background(), bmcAPI(server.URL, "test-token"))
 
 			if ready != tt.wantReady {
 				t.Errorf("checkBMCReady() = %v, want %v", ready, tt.wantReady)

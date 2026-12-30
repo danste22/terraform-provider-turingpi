@@ -216,7 +216,7 @@ func TestReloadBMCDaemon_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := reloadBMCDaemonEP(server.URL, "test-token")
+	err := reloadBMCDaemon(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestReloadBMCDaemon_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := reloadBMCDaemonEP(server.URL, "test-token")
+	err := reloadBMCDaemon(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

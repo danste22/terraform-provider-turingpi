@@ -310,7 +310,7 @@ func TestGetPowerStatus_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := getPowerStatusEP(server.URL, "test-token")
+	result, err := getPowerStatus(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestGetPowerStatus_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := getPowerStatusEP(server.URL, "test-token")
+	_, err := getPowerStatus(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

@@ -112,24 +112,6 @@ func (c *BMCClient) GetJSON(ctx context.Context, path string, query url.Values, 
 	return decodeSuccess(resp, dest)
 }
 
-// GetRaw reads a path-form resource as bytes. UART uses this for text.
-func (c *BMCClient) GetRaw(ctx context.Context, path string, query url.Values) ([]byte, string, error) {
-	resp, err := c.do(ctx, http.MethodGet, path, query, "", nil)
-	if err != nil {
-		return nil, "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, "", fmt.Errorf("reading BMC response: %w", err)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		resp.Body = io.NopCloser(bytes.NewReader(raw))
-		return nil, "", readProblem(resp)
-	}
-	return raw, resp.Header.Get("Content-Type"), nil
-}
-
 func (c *BMCClient) sendJSON(ctx context.Context, method, path string, payload interface{}, dest interface{}) error {
 	var body io.Reader
 	contentType := ""

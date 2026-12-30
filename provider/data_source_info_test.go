@@ -282,7 +282,7 @@ func TestFetchBMCAbout_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := fetchBMCAboutEP(server.URL, "test-token")
+	result, err := fetchBMCAbout(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestFetchBMCInfo_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := fetchBMCInfoEP(server.URL, "test-token")
+	result, err := fetchBMCInfo(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -315,7 +315,7 @@ func TestFetchBMCPower_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := getPowerStatusEP(server.URL, "test-token")
+	result, err := getPowerStatus(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

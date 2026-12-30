@@ -226,7 +226,7 @@ func TestSetUSBMode_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := setUSBModeEP(server.URL, "test-token", 1, 0)
+	err := setUSBMode(context.Background(), bmcAPI(server.URL, "test-token"), 1, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestSetUSBMode_DifferentNodes(t *testing.T) {
 			}))
 			defer server.Close()
 
-			err := setUSBModeEP(server.URL, "test-token", tt.inputNode, 0)
+			err := setUSBMode(context.Background(), bmcAPI(server.URL, "test-token"), tt.inputNode, 0)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -288,7 +288,7 @@ func TestSetUSBMode_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := setUSBModeEP(server.URL, "test-token", 1, 0)
+	err := setUSBMode(context.Background(), bmcAPI(server.URL, "test-token"), 1, 0)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -303,7 +303,7 @@ func TestGetUSBStatus_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := getUSBStatusEP(server.URL, "test-token")
+	result, err := getUSBStatus(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -327,7 +327,7 @@ func TestGetUSBStatus_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := getUSBStatusEP(server.URL, "test-token")
+	_, err := getUSBStatus(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

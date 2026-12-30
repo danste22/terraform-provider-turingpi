@@ -49,10 +49,3 @@ func authenticate(ctx context.Context, client *http.Client, endpoint, username, 
 	}
 	return result["id"], nil
 }
-
-func logout(ctx context.Context, client *BMCClient) error {
-	if client == nil || client.Token == "" {
-		return nil
-	}
-	return client.PostJSON(ctx, "/api/bmc/logout", nil, nil)
-}

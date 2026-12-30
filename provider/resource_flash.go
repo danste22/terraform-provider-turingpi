@@ -264,12 +264,7 @@ func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode
 	}
 	time.Sleep(2 * time.Second)
 
-	query := url.Values{}
-	query.Set("opt", "set")
-	query.Set("type", "flash")
-	query.Set("node", fmt.Sprintf("%d", apiNode))
-	query.Set("file", firmwareURL)
-	if err := client.LegacyPost(ctx, query, nil); err != nil {
+	if err := client.LegacyPost(ctx, flashInitQuery(apiNode, firmwareURL), nil); err != nil {
 		return fmt.Errorf("URL-flash initiation failed: %w", err)
 	}
 	// Body is informational ("ok") — don't depend on it.
@@ -283,14 +278,15 @@ func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode
 	return nil
 }
 
-// buildURLFlashInit constructs the BMC URL-flash init endpoint. The firmware
-// URL is QueryEscape'd because it itself can contain & and = (signed S3 URLs,
-// query strings, etc.) that would otherwise break the BMC's query parser.
-func buildURLFlashInit(endpoint string, apiNode int, firmwareURL string) string {
-	return fmt.Sprintf("%s/api/bmc?opt=set&type=flash&node=%d&file=%s",
-		endpoint, apiNode, url.QueryEscape(firmwareURL))
-	// Hive requires POST for the transfer; the query string is still the
-	// parameter list. Tests of URL encoding keep this helper.
+// flashInitQuery builds the hive flash parameters. QueryEscape happens in
+// url.Values so a firmware URL that itself contains & or = stays one value.
+func flashInitQuery(apiNode int, firmwareURL string) url.Values {
+	query := url.Values{}
+	query.Set("opt", "set")
+	query.Set("type", "flash")
+	query.Set("node", fmt.Sprintf("%d", apiNode))
+	query.Set("file", firmwareURL)
+	return query
 }
 
 // pollFlashUntilDone polls /api/bmc?opt=get&type=flash every 5s until the BMC

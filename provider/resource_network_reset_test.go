@@ -64,7 +64,7 @@ func TestResetNetwork(t *testing.T) {
 			defer func() { HTTPClient = originalClient }()
 
 			// Test the function
-			err := resetNetworkEP(server.URL, "test-token")
+			err := resetNetwork(context.Background(), bmcAPI(server.URL, "test-token"))
 
 			if (err != nil) != tt.wantErr {
 				t.Errorf("resetNetwork() error = %v, wantErr %v", err, tt.wantErr)

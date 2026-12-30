@@ -7,7 +7,6 @@ CODEX.md
 .claude/
 .gemini/
 .codex/
-ansible/.ansible/
 # Testing directory (may contain credentials)
 testing/
 
@@ -232,14 +231,4 @@ id_rsa.pub
 id_ed25519
 id_ed25519.pub
 known_hosts
-
-# Kubeconfig files (may contain credentials)
-kubeconfig
-kubeconfig.yaml
-kubeconfig.yml
-*.kubeconfig
-
-# Talos config (may contain credentials)
-talosconfig
-*.talosconfig
 dist/

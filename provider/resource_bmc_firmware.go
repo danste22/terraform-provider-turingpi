@@ -140,21 +140,20 @@ func performFirmwareUpgrade(ctx context.Context, config *ProviderConfig, d *sche
 	bmcLocal := d.Get("bmc_local").(bool)
 	timeout := d.Get("timeout").(int)
 
-	var handle string
 	var err error
 
 	client := clientFromMeta(config)
 	if bmcLocal {
-		handle, err = initBMCLocalFirmwareUpgrade(ctx, client, firmwareFile)
+		_, err = initBMCLocalFirmwareUpgrade(ctx, client, firmwareFile)
 	} else {
-		handle, err = uploadAndInitFirmwareUpgrade(ctx, client, firmwareFile)
+		_, err = uploadAndInitFirmwareUpgrade(ctx, client, firmwareFile)
 	}
 
 	if err != nil {
 		return fmt.Errorf("failed to initiate firmware upgrade: %w", err)
 	}
 
-	if err := waitForFirmwareUpgrade(ctx, client, handle, timeout); err != nil {
+	if err := waitForFirmwareUpgrade(ctx, client, timeout); err != nil {
 		return fmt.Errorf("firmware upgrade failed: %w", err)
 	}
 
@@ -278,7 +277,7 @@ func cancelFirmwareUpload(ctx context.Context, client *BMCClient, handle string)
 }
 
 // waitForFirmwareUpgrade polls for firmware upgrade completion
-func waitForFirmwareUpgrade(ctx context.Context, client *BMCClient, handle string, timeoutSeconds int) error {
+func waitForFirmwareUpgrade(ctx context.Context, client *BMCClient, timeoutSeconds int) error {
 	deadline := time.Now().Add(time.Duration(timeoutSeconds) * time.Second)
 
 	for time.Now().Before(deadline) {

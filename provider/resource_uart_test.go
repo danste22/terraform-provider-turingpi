@@ -108,7 +108,7 @@ func TestWriteUART(t *testing.T) {
 			HTTPClient = server.Client()
 			defer func() { HTTPClient = originalClient }()
 
-			err := writeUARTEP(server.URL, "test-token", tt.node, tt.command)
+			err := writeUART(context.Background(), bmcAPI(server.URL, "test-token"), tt.node, tt.command)
 
 			if (err != nil) != tt.wantErr {
 				t.Errorf("writeUART() error = %v, wantErr %v", err, tt.wantErr)
@@ -132,7 +132,7 @@ func TestWriteUART_ServerError(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	err := writeUARTEP(server.URL, "test-token", 1, "test command")
+	err := writeUART(context.Background(), bmcAPI(server.URL, "test-token"), 1, "test command")
 	if err == nil {
 		t.Error("expected error for server error response")
 	}
@@ -282,7 +282,7 @@ func TestWriteUART_URLEncoding(t *testing.T) {
 
 	// Test with special characters that need encoding
 	command := "echo 'hello world' && ls -la"
-	err := writeUARTEP(server.URL, "test-token", 1, command)
+	err := writeUART(context.Background(), bmcAPI(server.URL, "test-token"), 1, command)
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}

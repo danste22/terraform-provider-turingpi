@@ -220,7 +220,7 @@ func TestEnableUSBBoot_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := enableUSBBootEP(server.URL, "test-token", 2)
+	err := enableUSBBoot(context.Background(), bmcAPI(server.URL, "test-token"), 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestClearUSBBoot_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := clearUSBBootEP(server.URL, "test-token", 3)
+	err := clearUSBBoot(context.Background(), bmcAPI(server.URL, "test-token"), 3)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

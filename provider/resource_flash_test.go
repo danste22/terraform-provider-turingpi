@@ -277,14 +277,13 @@ func TestUploadFlashStream_SurfacesBMCError(t *testing.T) {
 	}
 }
 
-// buildURLFlashInit must percent-encode the firmware URL so that BMC's query
-// parser sees a single `file=...` value rather than treating the URL's own
-// `&`/`=` characters as additional params.
-func TestBuildURLFlashInit(t *testing.T) {
-	got := buildURLFlashInit("https://bmc.example", 1, "https://files.example/img.xz?a=1&b=2")
-	want := "https://bmc.example/api/bmc?opt=set&type=flash&node=1&file=https%3A%2F%2Ffiles.example%2Fimg.xz%3Fa%3D1%26b%3D2"
+// The URL-flash query must percent-encode the firmware URL so the BMC sees a
+// single `file=...` value rather than treating the URL's own `&`/`=` as params.
+func TestURLFlashQueryEncodesFirmwareURL(t *testing.T) {
+	got := flashInitQuery(1, "https://files.example/img.xz?a=1&b=2").Encode()
+	want := "file=https%3A%2F%2Ffiles.example%2Fimg.xz%3Fa%3D1%26b%3D2&node=1&opt=set&type=flash"
 	if got != want {
-		t.Errorf("buildURLFlashInit:\n got  %q\n want %q", got, want)
+		t.Errorf("URL flash query:\n got  %q\n want %q", got, want)
 	}
 }
 

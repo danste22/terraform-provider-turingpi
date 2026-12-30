@@ -118,14 +118,14 @@ func TestReadUART(t *testing.T) {
 			HTTPClient = server.Client()
 			defer func() { HTTPClient = originalClient }()
 
-			output, err := readUART(server.URL, "test-token", tt.node, tt.encoding)
+			output, err := readUARTWithClient(context.Background(), bmcAPI(server.URL, "test-token"), tt.node, tt.encoding)
 
 			if (err != nil) != tt.wantErr {
-				t.Errorf("readUART() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("readUARTWithClient() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			if output != tt.wantOutput {
-				t.Errorf("readUART() = %q, want %q", output, tt.wantOutput)
+				t.Errorf("readUARTWithClient() = %q, want %q", output, tt.wantOutput)
 			}
 		})
 	}
@@ -142,7 +142,7 @@ func TestReadUART_ServerError(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	_, err := readUART(server.URL, "test-token", 1, "utf8")
+	_, err := readUARTWithClient(context.Background(), bmcAPI(server.URL, "test-token"), 1, "utf8")
 	if err == nil {
 		t.Error("expected error for server error response")
 	}

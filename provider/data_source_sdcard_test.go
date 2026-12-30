@@ -201,7 +201,7 @@ func TestFetchSDCardInfo_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := fetchSDCardInfoEP(server.URL, "test-token")
+	result, err := fetchSDCardInfo(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestFetchSDCardInfo_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := fetchSDCardInfoEP(server.URL, "test-token")
+	_, err := fetchSDCardInfo(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err == nil {
 		t.Error("expected error for API failure")
 	}

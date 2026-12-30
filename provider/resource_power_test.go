@@ -400,7 +400,7 @@ func TestSetNodePower_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := setNodePowerEP(server.URL, "test-token", 3, true)
+	err := setNodePower(context.Background(), bmcAPI(server.URL, "test-token"), 3, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -421,7 +421,7 @@ func TestSetNodePower_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := setNodePowerEP(server.URL, "test-token", 1, true)
+	err := setNodePower(context.Background(), bmcAPI(server.URL, "test-token"), 1, true)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -436,7 +436,7 @@ func TestResetNode_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := resetNodeEP(server.URL, "test-token", 3)
+	err := resetNode(context.Background(), bmcAPI(server.URL, "test-token"), 3)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -472,7 +472,7 @@ func TestResetNode_AllNodes(t *testing.T) {
 			}))
 			defer server.Close()
 
-			err := resetNodeEP(server.URL, "test-token", tt.inputNode)
+			err := resetNode(context.Background(), bmcAPI(server.URL, "test-token"), tt.inputNode)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -490,7 +490,7 @@ func TestResetNode_APIError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := resetNodeEP(server.URL, "test-token", 1)
+	err := resetNode(context.Background(), bmcAPI(server.URL, "test-token"), 1)
 	if err == nil {
 		t.Error("expected error for API failure")
 	}
@@ -521,7 +521,7 @@ func TestSetPowerState_AllStates(t *testing.T) {
 			}))
 			defer server.Close()
 
-			err := setPowerStateEP(server.URL, "test-token", 1, tt.state)
+			err := setPowerState(context.Background(), bmcAPI(server.URL, "test-token"), 1, tt.state)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -537,7 +537,7 @@ func TestSetPowerState_AllStates(t *testing.T) {
 }
 
 func TestSetPowerState_InvalidState(t *testing.T) {
-	err := setPowerStateEP("http://localhost", "token", 1, "invalid")
+	err := setPowerState(context.Background(), bmcAPI("http://localhost", "token"), 1, "invalid")
 	if err == nil {
 		t.Error("expected error for invalid state")
 	}

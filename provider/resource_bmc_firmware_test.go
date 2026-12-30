@@ -136,7 +136,7 @@ func TestInitBMCLocalFirmwareUpgrade(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	handle, err := initBMCLocalFirmwareUpgradeEP(server.URL, "test-token", "/tmp/firmware.bin")
+	handle, err := initBMCLocalFirmwareUpgrade(context.Background(), bmcAPI(server.URL, "test-token"), "/tmp/firmware.bin")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestInitBMCLocalFirmwareUpgrade_NoHandle(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	_, err := initBMCLocalFirmwareUpgradeEP(server.URL, "test-token", "/tmp/firmware.bin")
+	_, err := initBMCLocalFirmwareUpgrade(context.Background(), bmcAPI(server.URL, "test-token"), "/tmp/firmware.bin")
 	if err == nil {
 		t.Error("expected error when no handle returned")
 	}
@@ -183,7 +183,7 @@ func TestGetFlashProgress(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	progress, err := getFlashProgressEP(server.URL, "test-token")
+	progress, err := getFlashStatus(context.Background(), server.URL, "test-token")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestCancelFirmwareUpload(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	err := cancelFirmwareUploadEP(server.URL, "test-token", "test-handle")
+	err := cancelFirmwareUpload(context.Background(), bmcAPI(server.URL, "test-token"), "test-handle")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -255,7 +255,7 @@ func TestUploadFirmwareData(t *testing.T) {
 	}
 	defer func() { _ = file.Close() }()
 
-	err = uploadFirmwareDataEP(server.URL, "test-token", "test-handle", file, tmpFile)
+	err = uploadFirmwareData(context.Background(), bmcAPI(server.URL, "test-token"), "test-handle", file, tmpFile)
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}

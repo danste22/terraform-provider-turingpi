@@ -63,26 +63,6 @@ func TestBMCClient_NoContent(t *testing.T) {
 	}
 }
 
-func TestBMCClient_Logout(t *testing.T) {
-	called := false
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/bmc/logout" || r.Method != http.MethodPost {
-			t.Errorf("%s %s", r.Method, r.URL.Path)
-		}
-		called = true
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer server.Close()
-
-	client := &BMCClient{Endpoint: server.URL, Token: "tok", HTTP: server.Client()}
-	if err := logout(context.Background(), client); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Fatal("logout was not called")
-	}
-}
-
 func TestBMCClient_LoginUnauthorized(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)

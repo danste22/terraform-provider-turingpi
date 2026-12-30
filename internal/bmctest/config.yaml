@@ -1,0 +1,8 @@
+# The spec with the overlay applied, for the mock board to check against.
+package: bmctest
+output: spec.gen.go
+generate:
+  embedded-spec: true
+output-options:
+  overlay:
+    path: ../bmcapi/overlay.yaml

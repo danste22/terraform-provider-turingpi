@@ -1,0 +1,12 @@
+package: bmcapi
+output: client.gen.go
+generate:
+  client: true
+  models: true
+output-options:
+  overlay:
+    path: overlay.yaml
+  skip-prune: true
+  skip-enum-validate: true
+  skip-client-response-content-type: true
+  exclude-operation-ids: [postLogout, validateAddress, validateSwitchConfiguration]

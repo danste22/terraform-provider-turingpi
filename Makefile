@@ -1,4 +1,4 @@
-.PHONY: build test lint clean install fmt vet release release-prep docker-check docker-run
+.PHONY: build generate test lint clean install fmt vet release release-prep docker-check docker-run
 
 BINARY_NAME=terraform-provider-turingpi
 VERSION?=1.0.0
@@ -14,6 +14,10 @@ default: build
 # All compile, test, and lint work runs in the check image.
 build:
 	$(DOCKER_RUN) go build -o $(BINARY_NAME)
+
+# The BMC client, from internal/bmcapi/openapi.json and overlay.yaml.
+generate:
+	$(DOCKER_RUN) go generate ./...
 
 test:
 	$(DOCKER_RUN) go test -v ./...

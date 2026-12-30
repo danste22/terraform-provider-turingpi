@@ -1,8 +1,8 @@
 version: 2
 updates:
-  # Go modules
+  # Go modules; tools/ pins the code generators
   - package-ecosystem: "gomod"
-    directory: "/"
+    directories: ["/", "/tools"]
     schedule:
       interval: "weekly"
       day: "monday"

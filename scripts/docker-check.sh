@@ -5,6 +5,12 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 RUN="$ROOT/scripts/docker-run.sh"
 
+"$RUN" sh -c '
+	set -eu
+	cp -r internal /tmp/before
+	go generate ./...
+	diff -r /tmp/before internal || { echo "The generated code was not current. Commit the result."; exit 1; }
+'
 "$RUN" go build -v ./...
 "$RUN" go test -v -race -coverprofile=coverage.out ./...
 "$RUN" golangci-lint run

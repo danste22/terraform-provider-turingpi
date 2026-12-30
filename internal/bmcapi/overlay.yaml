@@ -1,0 +1,334 @@
+# What the openapi.json of bmcd 2.60.0 leaves out or gets wrong, checked against
+# the bmcd source. Delete an entry when bmcd documents it.
+overlay: 1.0.0
+info:
+  title: Gaps in the bmcd API description
+  version: 2.60.0
+actions:
+  # Operations that exist but are not described. The ones that only exist as
+  # /api/bmc?opt=&type= get one path each, so that each has its own parameters.
+  - target: $.paths['/api/bmc']
+    remove: true
+  - target: $.paths
+    update:
+      /api/bmc/authenticate:
+        post:
+          operationId: login
+          security: []
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  type: object
+                  required: [username, password]
+                  properties:
+                    username: {type: string}
+                    password: {type: string}
+          responses:
+            "200":
+              description: A session token.
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc?opt=set&type=flash:
+        post:
+          operationId: startFlash
+          parameters:
+            - {$ref: "#/components/parameters/Node"}
+            - {$ref: "#/components/parameters/File"}
+            - {$ref: "#/components/parameters/Length"}
+            - {$ref: "#/components/parameters/Sha256"}
+            - {name: sdcard, in: query, schema: {type: boolean}}
+          responses:
+            "200": {$ref: "#/components/responses/Transfer"}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc?opt=set&type=firmware:
+        post:
+          operationId: startFirmwareUpgrade
+          parameters:
+            - {$ref: "#/components/parameters/File"}
+            - {$ref: "#/components/parameters/Length"}
+            - {$ref: "#/components/parameters/Sha256"}
+            - {name: local, in: query, schema: {type: boolean}}
+          responses:
+            "200": {$ref: "#/components/responses/Transfer"}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc?opt=get&type=flash:
+        get:
+          operationId: getTransferStatus
+          responses:
+            "200":
+              description: A TransferStatus, or the string "Ready", as JSON.
+              content:
+                text/plain:
+                  schema: {type: string}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc?opt=get&type=uart:
+        get:
+          operationId: readUart
+          parameters:
+            - {$ref: "#/components/parameters/Node"}
+            - {name: encoding, in: query, schema: {type: string}}
+          responses:
+            "200":
+              description: What the node wrote since the last read.
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [response]
+                    properties:
+                      response:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            uart: {type: string}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc?opt=set&type=uart:
+        post:
+          operationId: writeUart
+          parameters:
+            - {$ref: "#/components/parameters/Node"}
+            - {name: cmd, in: query, required: true, schema: {type: string}}
+          responses:
+            "200": {description: Written.}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc?opt=get&type=usb_node1:
+        get:
+          operationId: getUsbNode1
+          responses:
+            "200":
+              description: Whether node 1 USB goes to the alternative port.
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [response]
+                    properties:
+                      response:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            result: {type: boolean}
+            default: {$ref: "#/components/responses/Refusal"}
+      /api/bmc/upload/{handle}:
+        post:
+          operationId: upload
+          parameters:
+            - {name: handle, in: path, required: true, schema: {type: integer, minimum: 0}}
+          requestBody:
+            required: true
+            content:
+              multipart/form-data:
+                schema:
+                  type: object
+                  required: [file]
+                  properties:
+                    file: {type: string, format: binary}
+          responses:
+            "200": {description: Received.}
+            default: {$ref: "#/components/responses/Refusal"}
+  - target: $.components
+    update:
+      parameters:
+        Node:
+          name: node
+          in: query
+          required: true
+          description: 0-based.
+          schema: {type: integer, minimum: 0, maximum: 3}
+        File:
+          name: file
+          in: query
+          required: true
+          schema: {type: string, minLength: 1}
+        Length:
+          name: length
+          in: query
+          description: Size of the upload in bytes.
+          schema: {type: integer, format: int64, minimum: 0}
+        Sha256:
+          name: sha256
+          in: query
+          schema: {type: string, pattern: "^[0-9a-fA-F]{64}$"}
+      responses:
+        Refusal:
+          description: Refused, with the reason.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+            application/json:
+              schema: {$ref: "#/components/schemas/LegacyRefusal"}
+        Transfer:
+          description: A TransferHandle for an upload, or null, as JSON.
+          content:
+            text/plain:
+              schema: {type: string}
+  - target: $.components.schemas
+    update:
+      LegacyRefusal:
+        type: object
+        properties:
+          response:
+            type: array
+            items:
+              type: object
+              properties:
+                result: {type: string}
+      TransferHandle:
+        type: object
+        required: [handle]
+        properties:
+          handle: {type: integer}
+      TransferStatus:
+        type: object
+        description: Exactly one is set.
+        properties:
+          Transferring:
+            type: object
+            required: [size, bytes_written]
+            properties:
+              id: {type: integer}
+              process_name: {type: string}
+              size: {type: integer, format: int64}
+              cancelled: {type: boolean}
+              bytes_written: {type: integer, format: int64}
+          Done: {type: array, items: {}}
+          Error: {type: string}
+      ImportReport:
+        type: object
+        required: [applied, skipped, failed]
+        properties:
+          applied: {type: array, items: {type: string}}
+          skipped: {type: array, items: {type: string}}
+          failed: {type: array, items: {type: string}}
+      AddressDocument:
+        type: object
+        required: [mode]
+        properties:
+          mode: {type: string, enum: [dhcp, static]}
+          address: {type: string}
+          prefix: {type: integer, minimum: 8, maximum: 30}
+          gateway: {type: string}
+          dns: {type: array, items: {type: string}}
+          search: {type: string}
+      AddressView:
+        type: object
+        required: [running]
+        properties:
+          running: {$ref: "#/components/schemas/AddressDocument"}
+          pending:
+            type: [object, "null"]
+            required: [token, document]
+            properties:
+              token: {type: string}
+              document: {$ref: "#/components/schemas/AddressDocument"}
+              window_s: {type: integer}
+      SwitchView:
+        type: object
+        required: [running]
+        properties:
+          running: {$ref: "#/components/schemas/SwitchDocument"}
+      SwitchPending:
+        type: object
+        required: [token]
+        properties:
+          token: {type: string}
+      QosPort:
+        type: object
+        required: [name, ingress, egress, priority]
+        properties:
+          name: {type: string, enum: [node1, node2, node3, node4, ge0, ge1]}
+          ingress: {type: integer, minimum: 0, maximum: 1000000, description: "kbit/s into the switch, 0 for no limit."}
+          egress: {type: integer, minimum: 0, maximum: 1000000, description: "kbit/s out of the switch, 0 for no limit."}
+          priority: {type: integer, minimum: 0, maximum: 7}
+      QosState:
+        type: object
+        required: [supported, ports, pending, seconds, id]
+        properties:
+          supported: {type: boolean}
+          ports: {type: array, items: {$ref: "#/components/schemas/QosPort"}}
+          pending: {type: boolean}
+          seconds: {type: integer}
+          id: {type: string}
+
+  # Answers and bodies without a type.
+  - target: $.paths['/api/bmc/network/address'].get.responses['200']
+    update:
+      content: {application/json: {schema: {$ref: "#/components/schemas/AddressView"}}}
+  - target: $.paths['/api/bmc/network/address'].put.requestBody.content['application/json'].schema
+    update:
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [dhcp, static]}
+        address: {type: string}
+        prefix: {type: integer, minimum: 8, maximum: 30}
+        gateway: {type: string}
+        dns: {type: array, items: {type: string}}
+        search: {type: string}
+  - target: $.paths['/api/bmc/network/switch'].get.responses['200']
+    update:
+      content: {application/json: {schema: {$ref: "#/components/schemas/SwitchView"}}}
+  - target: $.paths['/api/bmc/network/switch'].put.responses['202']
+    update:
+      content: {application/json: {schema: {$ref: "#/components/schemas/SwitchPending"}}}
+  - target: $.paths['/api/bmc/network/switch/qos'].get.responses['200']
+    update: &qos
+      content: {application/json: {schema: {$ref: "#/components/schemas/QosState"}}}
+  - target: $.paths['/api/bmc/network/switch/qos'].post.responses['200']
+    update: *qos
+  - target: $.paths['/api/bmc/network/switch/qos'].post.requestBody.content['application/json'].schema.properties
+    update:
+      ports: {items: &port {$ref: "#/components/schemas/QosPort"}}
+      expected_ports: {items: *port}
+  - target: $.paths['/api/bmc/config'].post.requestBody.content['application/json'].schema
+    remove: true
+  - target: $.paths['/api/bmc/config'].post.requestBody.content['application/json']
+    update: {schema: {$ref: "#/components/schemas/ConfigExport"}}
+  - target: $.paths['/api/bmc/config'].post.responses['200'].content['application/json']
+    update: {schema: {$ref: "#/components/schemas/ImportReport"}}
+  - target: $.paths['/api/bmc/firmware/sources'].post.requestBody.content['application/json'].schema
+    remove: true
+  - target: $.paths['/api/bmc/firmware/sources'].post.requestBody.content['application/json']
+    update: {schema: {$ref: "#/components/schemas/Sources"}}
+
+  # Form fields. bmcd says "1-4" for node but takes 0-3, and it does not
+  # mention the cooling mode or USB modes 4 and 5.
+  - target: $.paths['/api/bmc/reset','/api/bmc/usb','/api/bmc/usb-boot','/api/bmc/node-to-msd'].post.requestBody.content[*].schema
+    update:
+      required: [node]
+      properties:
+        node: {type: integer, minimum: 0, maximum: 3, description: 0-based.}
+  - target: $.paths['/api/bmc/usb'].post.requestBody.content[*].schema
+    update:
+      required: [mode]
+      properties:
+        mode: {type: integer, enum: [0, 1, 4, 5], description: "0 host and 1 device on USB-A, 4 host and 5 device on the BMC."}
+  - target: $.paths['/api/bmc/cooling'].post.requestBody.content[*].schema
+    update:
+      required: [device]
+      properties:
+        mode: {type: string, enum: [auto, manual]}
+        speed: {type: integer, minimum: 0}
+  - target: $.paths['/api/bmc/usb/node1'].post.requestBody.content[*].schema
+    update:
+      required: [alternative_port]
+      properties: {alternative_port: {type: boolean}}
+  - target: $.paths['/api/bmc/hostname'].post.requestBody.content[*].schema
+    update: {required: [name]}
+  - target: $.paths['/api/bmc/ntp'].post.requestBody.content[*].schema
+    update: {required: [servers]}
+  - target: $.paths['/api/bmc/firmware/install'].post.requestBody.content[*].schema
+    update:
+      required: [source, version]
+      properties:
+        force: {type: boolean}
+        allow_downgrade: {type: boolean}

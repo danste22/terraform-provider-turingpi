@@ -20,6 +20,11 @@ jobs:
         with:
           go-version-file: "go.mod"
 
+      - name: Check that the generated code is current
+        run: |
+          go generate ./...
+          git diff --exit-code || { echo "::error::Run 'make generate' and commit the result."; exit 1; }
+
       - name: Build
         run: go build -v ./...
 

@@ -7,7 +7,7 @@ description: |-
 
 # turingpi_storage_repair (Resource)
 
-Removes the settings volume that will not mount, and reboots. `confirm` must be true. Create runs the action. Destroy is a no-op.
+Removes the settings volume that will not mount, and reboots. The apply waits until the board is back. `confirm` must be true. Create runs the action. Destroy is a no-op.
 
 Requires bmcd hive 2.59.0.
 

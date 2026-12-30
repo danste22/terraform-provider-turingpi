@@ -25,6 +25,6 @@ resource "turingpi_ntp" "board" {
 }
 
 resource "turingpi_cooling" "fan" {
-  device = "cooling_device0"
+  device = "system fan"
   mode   = "auto"
 }

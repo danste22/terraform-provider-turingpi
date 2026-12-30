@@ -130,11 +130,12 @@ In addition to all arguments above, the following attributes are exported:
 
 - **Single Node Routing**: The USB bus can only be routed to one node at a time. Creating a new `turingpi_usb` resource will change the routing away from any previously configured node.
 - **Persistent Configuration**: USB routing persists on the BMC. Deleting this resource from Terraform state does not reset the USB configuration.
+- **Drift**: USB routing that was changed outside Terraform is planned back.
 - **Node Indexing**: The provider uses 1-indexed node IDs (1-4), matching the physical labels on the Turing Pi board.
 
 ## Import
 
-USB resources can be imported using the node ID:
+Import reads the current routing. The board has one, so the node in the ID does not matter:
 
 ```shell
 terraform import turingpi_usb.node1 usb-node-1

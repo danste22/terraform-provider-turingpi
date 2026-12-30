@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -17,7 +18,7 @@ func resourceCooling() *schema.Resource {
 		ReadContext:   resourceCoolingRead,
 		UpdateContext: resourceCoolingWrite,
 		DeleteContext: resourceCoolingDelete,
-		Importer:      importPassthrough(),
+		Importer:      &schema.ResourceImporter{StateContext: resourceCoolingImport},
 		Schema: map[string]*schema.Schema{
 			"device": {
 				Type:        schema.TypeString,
@@ -43,6 +44,15 @@ func resourceCooling() *schema.Resource {
 			},
 		},
 	}
+}
+
+func resourceCoolingImport(_ context.Context, d *schema.ResourceData, _ interface{}) ([]*schema.ResourceData, error) {
+	device := strings.TrimPrefix(d.Id(), "cooling-")
+	if err := d.Set("device", device); err != nil {
+		return nil, err
+	}
+	d.SetId("cooling-" + device)
+	return []*schema.ResourceData{d}, nil
 }
 
 func resourceCoolingWrite(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
@@ -73,8 +83,15 @@ func resourceCoolingRead(ctx context.Context, d *schema.ResourceData, meta inter
 	want := d.Get("device").(string)
 	for _, device := range devices {
 		if name, _ := device["device"].(string); name == want {
-			if speed, ok := device["speed"].(float64); ok {
-				_ = d.Set("speed", int(speed))
+			// On auto the governor moves the speed all the time. Only a step that
+			// is held can differ from the configuration.
+			if held, _ := device["overridden"].(bool); !held {
+				_ = d.Set("mode", "auto")
+			} else {
+				_ = d.Set("mode", "manual")
+				if speed, ok := device["speed"].(float64); ok {
+					_ = d.Set("speed", int(speed))
+				}
 			}
 		}
 	}

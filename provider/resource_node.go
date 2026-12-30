@@ -131,13 +131,13 @@ func applyNode(ctx context.Context, d *schema.ResourceData, config *ProviderConf
 	if doFlash {
 		apiNode := node - 1 // BMC flash API is 0-indexed
 		if firmwareURL := d.Get("firmware_url").(string); firmwareURL != "" {
-			if err := flashFirmwareURL(ctx, config.Endpoint, config.Token, node, apiNode, firmwareURL); err != nil {
+			if err := flashFirmwareURL(ctx, clientFromMeta(config), node, apiNode, firmwareURL); err != nil {
 				return diag.FromErr(fmt.Errorf("failed to flash node %d from URL: %w", node, err))
 			}
 		} else {
 			firmwareFile := d.Get("firmware_file").(string)
 			tflog.Warn(ctx, "turingpi_node: firmware_file uses the streaming upload flash path, which is known broken on current BMC firmware - the BMC reports Done before the eMMC write completes (issue #63), so boot_check may pass against the previously installed OS. Use firmware_url for reliable flashing.")
-			if err := flashFirmwareFile(ctx, config.Endpoint, config.Token, node, apiNode, firmwareFile); err != nil {
+			if err := flashFirmwareFile(ctx, clientFromMeta(config), node, apiNode, firmwareFile); err != nil {
 				return diag.FromErr(fmt.Errorf("failed to flash node %d: %w", node, err))
 			}
 		}
@@ -169,7 +169,7 @@ func applyNode(ctx context.Context, d *schema.ResourceData, config *ProviderConf
 			"node":    node,
 			"pattern": bootCheckPattern,
 		})
-		success, err := checkBootStatus(ctx, config.Endpoint, node, timeout, config.Token, bootCheckPattern)
+		success, err := checkBootStatus(ctx, clientFromMeta(config), node, timeout, bootCheckPattern)
 		if err != nil {
 			return diag.FromErr(fmt.Errorf("boot status check failed for node %d: %w", node, err))
 		}
@@ -181,11 +181,11 @@ func applyNode(ctx context.Context, d *schema.ResourceData, config *ProviderConf
 	return nil
 }
 
-func resourceNodeStatus(_ context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceNodeStatus(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	currentPower, err := checkPowerStatus(config.Endpoint, config.Token, node)
+	currentPower, err := checkPowerStatus(ctx, clientFromMeta(config), node)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -196,10 +196,10 @@ func resourceNodeStatus(_ context.Context, d *schema.ResourceData, meta interfac
 	return nil
 }
 
-func resourceNodeDelete(_ context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceNodeDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
-	if err := setPowerState(context.Background(), clientFromMeta(config), node, "off"); err != nil {
+	if err := setPowerState(ctx, clientFromMeta(config), node, "off"); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to power off node %d on delete: %w", node, err))
 	}
 	return nil

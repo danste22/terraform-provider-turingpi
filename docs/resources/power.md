@@ -80,7 +80,7 @@ output "node1_actual_state" {
 
 ## Argument Reference
 
-- `node` - (Required, Integer) The node ID to control (1-4).
+- `node` - (Required, Integer, ForceNew) The node ID to control (1-4). Another node replaces the resource, which powers the old node off.
 - `state` - (Required, String) The desired power state. Valid values:
   - `"on"` - Power on the node
   - `"off"` - Power off the node
@@ -105,6 +105,7 @@ In addition to all arguments above, the following attributes are exported:
 
 - **Delete behavior**: When the resource is destroyed, the node is powered off.
 - **Reset state**: Setting `state = "reset"` triggers a reboot. The `current_state` will show `true` (on) after the reset completes.
+- **Drift**: A node that was switched on or off outside Terraform is planned back to `state`.
 - **Idempotency**: Repeatedly applying `state = "on"` when already on, or `state = "off"` when already off, is safe and idempotent.
 
 ## Import
@@ -116,4 +117,4 @@ terraform import turingpi_power.node1 1
 terraform import turingpi_power.node2 2
 ```
 
-After import, you should set the `state` attribute in your configuration to match the desired state.
+Import reads the current power state into `state`.

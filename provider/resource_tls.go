@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -60,6 +61,13 @@ func resourceTLSCertificateRead(ctx context.Context, d *schema.ResourceData, met
 	}
 	_ = d.Set("document", encoded)
 	d.SetId("tls-certificate")
+	if source, _ := raw["source"].(string); source != "" && source != "installed" {
+		d.SetId("") // the board serves its own certificate, or one from ACME
+		return nil
+	}
+	if want := certificates(d.Get("certificate").(string)); len(want) > 0 && raw["fingerprint"] != want[0] {
+		_ = d.Set("certificate", "")
+	}
 	return nil
 }
 
@@ -132,6 +140,7 @@ func resourceTLSAcmeWrite(ctx context.Context, d *schema.ResourceData, meta inte
 		"directory_url":     d.Get("directory_url").(string),
 		"ca_bundle":         d.Get("ca_bundle").(string),
 		"replace_installed": d.Get("replace_installed").(bool),
+		"eab":               nil, // absent would keep the stored key
 	}
 	if names := d.Get("names").([]interface{}); len(names) > 0 {
 		payload["names"] = names
@@ -165,6 +174,23 @@ func resourceTLSAcmeRead(ctx context.Context, d *schema.ResourceData, meta inter
 	}
 	_ = d.Set("document", encoded)
 	d.SetId("tls-acme")
+	enabled, reported := raw["enabled"].(bool)
+	if !reported {
+		return nil
+	}
+	if !enabled {
+		d.SetId("") // switched off on the board
+		return nil
+	}
+	for _, name := range []string{"directory_url", "ca_bundle", "eab_key_id"} {
+		if err := refreshString(d, name, raw[name]); err != nil {
+			return diag.FromErr(err)
+		}
+	}
+	names, _ := raw["names"].([]interface{})
+	if !strings.EqualFold(fmt.Sprint(d.Get("names")), fmt.Sprint(names)) {
+		_ = d.Set("names", names)
+	}
 	return nil
 }
 

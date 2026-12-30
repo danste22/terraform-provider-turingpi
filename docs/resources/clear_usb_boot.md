@@ -80,7 +80,7 @@ resource "turingpi_clear_usb_boot" "all_nodes" {
 
 ## Argument Reference
 
-- `node` - (Required, Integer) The node number (1-4) to clear USB boot status for.
+- `node` - (Required, Integer, ForceNew) The node number (1-4) to clear USB boot status for.
 
 - `triggers` - (Optional, Map of String) A map of values that, when changed, will re-clear USB boot status.
 
@@ -94,7 +94,7 @@ In addition to all arguments above, the following attributes are exported:
 ## Behavior Notes
 
 - **Create**: Clears USB boot status for the specified node.
-- **Update**: If `node` or `triggers` change, USB boot status is re-cleared.
+- **Update**: If `triggers` changes, USB boot status is re-cleared. Another `node` replaces the resource.
 - **Read**: This is a trigger resource with no server-side state to read.
 - **Delete**: No action is taken.
 

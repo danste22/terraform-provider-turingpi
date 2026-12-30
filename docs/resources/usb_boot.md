@@ -72,7 +72,7 @@ resource "turingpi_usb_boot" "all_nodes" {
 
 ## Argument Reference
 
-- `node` - (Required, Integer) The node number (1-4) to enable USB boot mode for.
+- `node` - (Required, Integer, ForceNew) The node number (1-4) to enable USB boot mode for.
 
 - `triggers` - (Optional, Map of String) A map of values that, when changed, will re-enable USB boot mode.
 
@@ -86,7 +86,7 @@ In addition to all arguments above, the following attributes are exported:
 ## Behavior Notes
 
 - **Create**: Enables USB boot mode for the specified node.
-- **Update**: If `node` or `triggers` change, USB boot mode is re-enabled.
+- **Update**: If `triggers` changes, USB boot mode is re-enabled. Another `node` replaces the resource.
 - **Read**: This is a trigger resource with no server-side state to read.
 - **Delete**: Clears USB boot status for the node by calling `clear_usb_boot`.
 

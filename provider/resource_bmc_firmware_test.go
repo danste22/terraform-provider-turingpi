@@ -183,7 +183,7 @@ func TestGetFlashProgress(t *testing.T) {
 	HTTPClient = server.Client()
 	defer func() { HTTPClient = originalClient }()
 
-	progress, err := getFlashStatus(context.Background(), server.URL, "test-token")
+	progress, err := getFlashStatus(context.Background(), bmcAPI(server.URL, "test-token"))
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}

@@ -28,7 +28,7 @@ resource "turingpi_network_switch" "board" {
 ## Attribute Reference
 
 - `id` - `network-switch`.
-- `document` - The running configuration as JSON.
+- `document` - The running configuration as JSON. With a preset, a later difference from the reading taken after the apply is planned as a change of `config`.
 - `pending_token` - (Sensitive) Confirm token while a change is waiting. Empty after confirm.
 
 ## Import

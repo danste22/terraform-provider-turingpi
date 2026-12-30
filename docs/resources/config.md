@@ -7,7 +7,7 @@ description: |-
 
 # turingpi_config (Resource)
 
-Applies an exported BMC configuration document.
+Applies an exported BMC configuration document. Only the fields you give are written and compared with the board. The apply fails if the board reports a field it could not apply.
 
 Requires bmcd hive 2.59.0.
 

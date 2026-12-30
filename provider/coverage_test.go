@@ -25,8 +25,14 @@ func TestProblemErrorBranches(t *testing.T) {
 }
 
 func TestNewHTTPClientAndConfigure(t *testing.T) {
-	if newHTTPClient(false) == nil || newHTTPClient(true) == nil {
-		t.Fatal("expected HTTP clients")
+	for _, insecure := range []bool{false, true} {
+		transport := newTransport(insecure, "")
+		if transport.Proxy == nil || transport.TLSHandshakeTimeout == 0 {
+			t.Fatalf("insecure=%v lost Go's proxy or timeout defaults", insecure)
+		}
+		if got := transport.TLSClientConfig != nil && transport.TLSClientConfig.InsecureSkipVerify; got != insecure {
+			t.Fatalf("InsecureSkipVerify = %v, want %v", got, insecure)
+		}
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +117,7 @@ func TestCRUDNoOpsAndDeletes(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/bmc/access/ssh-keys" && r.Method == http.MethodGet:
 			hiveJSON(w, map[string]interface{}{
-				"keys": []map[string]string{{"key": "ssh-ed25519 AAAA test", "fingerprint": "fp"}},
+				"keys": []map[string]string{{"type": "ssh-ed25519", "fingerprint": "SHA256:fp"}},
 			})
 		case r.URL.Path == "/api/bmc/cooling":
 			if r.Method == http.MethodGet {
@@ -119,6 +125,8 @@ func TestCRUDNoOpsAndDeletes(t *testing.T) {
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/bmc":
+			hiveJSON(w, attrs{"response": []attrs{{"result": false}}})
 		case r.URL.Path == "/api/bmc/network/switch/qos":
 			if r.Method == http.MethodGet {
 				hiveJSON(w, map[string]string{"ok": "1"})
@@ -203,14 +211,6 @@ func TestCRUDNoOpsAndDeletes(t *testing.T) {
 	must("acme delete", resourceTLSAcmeDelete(ctx, d, meta))
 	d = resourceNetworkSwitchQoS().TestResourceData()
 	must("qos delete", resourceNetworkSwitchQoSDelete(ctx, d, meta))
-
-	d = resourceNetworkAddress().TestResourceData()
-	_ = d.Set("config", `{"mode":"dhcp"}`)
-	_ = d.Set("window_s", 30)
-	must("address write", resourceNetworkAddressWrite(ctx, d, meta))
-	must("address read", resourceNetworkAddressRead(ctx, d, meta))
-	_ = d.Set("pending_token", "tok")
-	must("address delete", resourceNetworkAddressDelete(ctx, d, meta))
 
 	d = resourceNetworkSwitch().TestResourceData()
 	_ = d.Set("config", `{"preset":"flat"}`)
@@ -338,7 +338,7 @@ func TestPollFlashTimeoutAndCancel(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if err := pollFlashUntilDone(ctx, server.URL, "tok", time.Second); err == nil {
+	if err := pollFlashUntilDone(ctx, bmcAPI(server.URL, "tok"), time.Second); err == nil {
 		t.Fatal("expected cancel or timeout")
 	}
 }

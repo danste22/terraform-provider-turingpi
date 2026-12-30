@@ -23,6 +23,7 @@ func resourceNodeToMSD() *schema.Resource {
 				Required:         true,
 				ValidateDiagFunc: validateNodeID,
 				Description:      "The node number (1-4) to reboot into MSD mode.",
+				ForceNew:         true,
 			},
 			"triggers": {
 				Type:        schema.TypeMap,
@@ -67,8 +68,8 @@ func resourceNodeToMSDUpdate(ctx context.Context, d *schema.ResourceData, meta i
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	// Re-trigger if node or triggers changed
-	if d.HasChange("node") || d.HasChange("triggers") {
+	// Re-trigger if triggers changed
+	if d.HasChange("triggers") {
 		if err := nodeToMSD(ctx, clientFromMeta(config), node); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to reboot node %d into MSD mode: %w", node, err))
 		}

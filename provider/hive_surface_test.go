@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -120,39 +121,42 @@ func TestPasswordResourceDoesNotReadSecrets(t *testing.T) {
 	}
 }
 
-func TestNetworkAddressConfirmAndRevertOnFailure(t *testing.T) {
-	confirm := 0
-	revert := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func TestNetworkAddressRevertsWhenTheConfirmIsRefused(t *testing.T) {
+	confirm, revert := 0, 0
+	b := newBoard(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/bmc/network/address":
 			if r.Method == http.MethodPut {
 				w.WriteHeader(http.StatusAccepted)
-				hiveJSON(w, map[string]string{"token": "abc"})
-				return
 			}
-			hiveJSON(w, map[string]string{"mode": "dhcp"})
+			hiveJSON(w, attrs{"pending": attrs{"token": "abc", "document": attrs{"mode": "dhcp"}}})
 		case "/api/bmc/network/address/confirm":
 			confirm++
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"title":"Bad Request","detail":"confirm failed","status":400}`))
 		case "/api/bmc/network/address/revert":
 			revert++
-			w.WriteHeader(http.StatusNoContent)
-		default:
-			w.WriteHeader(http.StatusNotFound)
+			hiveJSON(w, attrs{})
 		}
-	}))
-	defer server.Close()
-	d := resourceNetworkAddress().TestResourceData()
-	_ = d.Set("config", `{"mode":"dhcp"}`)
-	meta := &ProviderConfig{Endpoint: server.URL, Token: "tok", HTTPClient: server.Client()}
-	diags := resourceNetworkAddressWrite(context.Background(), d, meta)
-	if !diags.HasError() {
-		t.Fatal("expected confirm failure")
+	})
+	_, text, failed := tryApply(t, resourceNetworkAddress(), nil, attrs{"config": `{"mode":"dhcp"}`}, connect(t, b.URL))
+	if !failed || !strings.Contains(text, "confirm failed") || confirm != 1 || revert != 1 {
+		t.Fatalf("failed=%v confirm=%d revert=%d: %s", failed, confirm, revert, text)
 	}
-	if confirm != 1 || revert != 1 {
-		t.Fatalf("confirm=%d revert=%d", confirm, revert)
+}
+
+func TestNetworkAddressRefusalIsReportedAtOnce(t *testing.T) {
+	b := newBoard(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"response":[{"result":"written by hand"}]}`))
+			return
+		}
+		hiveJSON(w, attrs{"pending": nil})
+	})
+	_, text, failed := tryApply(t, resourceNetworkAddress(), nil, attrs{"config": `{"mode":"dhcp"}`}, connect(t, b.URL))
+	if !failed || !strings.Contains(text, "written by hand") {
+		t.Fatalf("failed=%v: %s", failed, text)
 	}
 }
 
@@ -289,7 +293,8 @@ func TestRemainingWriteResources(t *testing.T) {
 	}
 
 	d = resourceSSHKeys().TestResourceData()
-	_ = d.Set("keys", []interface{}{"ssh-ed25519 AAAA test"})
+	key, _ := publicKey(t, "test")
+	_ = d.Set("keys", []interface{}{key})
 	if diags := resourceSSHKeysWrite(context.Background(), d, meta); diags.HasError() {
 		t.Fatalf("ssh: %v", diags)
 	}
@@ -299,12 +304,6 @@ func TestRemainingWriteResources(t *testing.T) {
 	_ = d.Set("config", `{"id":"trial"}`)
 	if diags := resourceNetworkSwitchQoSWrite(context.Background(), d, meta); diags.HasError() {
 		t.Fatalf("qos: %v", diags)
-	}
-
-	d = resourceStorageRepair().TestResourceData()
-	_ = d.Set("confirm", true)
-	if diags := resourceStorageRepairCreate(context.Background(), d, meta); diags.HasError() {
-		t.Fatalf("repair: %v", diags)
 	}
 
 	d = resourceSDCardFormat().TestResourceData()
@@ -328,7 +327,9 @@ func TestCoolingAndUSBNode1(t *testing.T) {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			hiveJSON(w, []map[string]interface{}{{"device": "fan", "speed": 3, "max_speed": 8}})
+			hiveJSON(w, []map[string]interface{}{{"device": "fan", "speed": 3, "max_speed": 8, "overridden": true}})
+		case "/api/bmc":
+			hiveJSON(w, attrs{"response": []attrs{{"result": true}}})
 		case "/api/bmc/usb/node1":
 			if requestParams(r).Get("alternative_port") != "1" {
 				t.Errorf("alternative_port %s", requestParams(r).Get("alternative_port"))

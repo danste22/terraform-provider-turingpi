@@ -104,6 +104,11 @@ func resourceBMCFirmwareRead(ctx context.Context, d *schema.ResourceData, meta i
 func resourceBMCFirmwareUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*ProviderConfig)
 
+	// An import knows no file. Record the one in the configuration; do not flash.
+	if before, _ := d.GetChange("firmware_file"); before.(string) == "" {
+		return nil
+	}
+
 	// Check if we should trigger an upgrade
 	if d.HasChange("firmware_file") || d.HasChange("triggers") || d.HasChange("bmc_local") {
 		// Get current firmware version before upgrade
@@ -197,6 +202,7 @@ func uploadAndInitFirmwareUpgrade(ctx context.Context, client *BMCClient, filePa
 	query := url.Values{}
 	query.Set("opt", "set")
 	query.Set("type", "firmware")
+	query.Set("file", filepath.Base(filePath))
 	query.Set("length", fmt.Sprintf("%d", fileSize))
 	var raw []byte
 	if err := client.LegacyPost(ctx, query, &raw); err != nil {
@@ -284,7 +290,7 @@ func waitForFirmwareUpgrade(ctx context.Context, client *BMCClient, timeoutSecon
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		status, err := getFlashStatus(ctx, client.Endpoint, client.Token)
+		status, err := getFlashStatus(ctx, client)
 		if err != nil {
 			time.Sleep(5 * time.Second)
 			continue

@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -115,24 +116,10 @@ func rebootBMC(ctx context.Context, client *BMCClient) error {
 	return nil
 }
 
+// waitForBMCReady returns once the board restarted and accepts a login again.
 func waitForBMCReady(ctx context.Context, client *BMCClient, timeoutSeconds int) error {
-	time.Sleep(5 * time.Second)
-	deadline := time.Now().Add(time.Duration(timeoutSeconds) * time.Second)
-	for time.Now().Before(deadline) {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if checkBMCReady(ctx, client) {
-			return nil
-		}
-		time.Sleep(5 * time.Second)
+	if client.session == nil {
+		return errors.New("the provider has no session to log in with")
 	}
-	return fmt.Errorf("timeout after %d seconds", timeoutSeconds)
-}
-
-func checkBMCReady(ctx context.Context, client *BMCClient) bool {
-	readyCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	var about aboutDocument
-	return client.GetJSON(readyCtx, "/api/bmc/about", nil, &about) == nil
+	return client.session.waitForRestart(ctx, time.Duration(timeoutSeconds)*time.Second)
 }

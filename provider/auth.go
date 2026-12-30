@@ -38,7 +38,7 @@ func authenticate(ctx context.Context, client *http.Client, endpoint, username, 
 			return "", fmt.Errorf("BMC authentication returned status %d and the body could not be read: %w", resp.StatusCode, readErr)
 		}
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-			return "", fmt.Errorf("BMC rejected credentials for %q (status %d): %s - check TURINGPI_USERNAME/TURINGPI_PASSWORD", username, resp.StatusCode, body)
+			return "", fmt.Errorf("%w for %q (status %d): %s - check TURINGPI_USERNAME/TURINGPI_PASSWORD", errCredentials, username, resp.StatusCode, body)
 		}
 		return "", fmt.Errorf("BMC authentication returned status %d: %s", resp.StatusCode, body)
 	}

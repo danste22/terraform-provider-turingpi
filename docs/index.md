@@ -53,7 +53,7 @@ resource "turingpi_flash" "node1" {
 
 ## Authentication
 
-The provider logs in to the BMC with a username and password, then sends the bearer token on later calls.
+The provider logs in to the BMC with a username and password, then sends the bearer token on later calls. If the board ends the session, for example after a reboot, the provider logs in again once.
 
 - `username` - (Required) BMC username. Can also be set with `TURINGPI_USERNAME`.
 - `password` - (Required, Sensitive) BMC password. Can also be set with `TURINGPI_PASSWORD`.

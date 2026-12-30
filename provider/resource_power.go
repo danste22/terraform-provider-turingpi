@@ -22,6 +22,7 @@ func resourcePower() *schema.Resource {
 				Type:             schema.TypeInt,
 				Required:         true,
 				Description:      "Node ID to control power (1-4)",
+				ForceNew:         true,
 				ValidateDiagFunc: validateNodeID,
 			},
 			"state": {
@@ -83,6 +84,16 @@ func resourcePowerRead(ctx context.Context, d *schema.ResourceData, meta interfa
 	if err := d.Set("current_state", powered); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set current_state: %w", err))
 	}
+	// "reset" leaves the node on, so only a node that is off differs from it.
+	state := d.Get("state").(string)
+	if !powered {
+		state = "off"
+	} else if state != "reset" {
+		state = "on"
+	}
+	if err := d.Set("state", state); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set state: %w", err))
+	}
 
 	return diags
 }
@@ -96,9 +107,6 @@ func resourcePowerUpdate(ctx context.Context, d *schema.ResourceData, meta inter
 	if err := setPowerState(ctx, clientFromMeta(config), node, state); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to update power state: %w", err))
 	}
-
-	// Update ID if node changed
-	d.SetId(fmt.Sprintf("power-node-%d", node))
 
 	// Read back the state
 	return resourcePowerRead(ctx, d, meta)
@@ -134,11 +142,6 @@ func resourcePowerImport(ctx context.Context, d *schema.ResourceData, meta inter
 
 	if err := d.Set("node", node); err != nil {
 		return nil, fmt.Errorf("failed to set node: %w", err)
-	}
-
-	// Set default state to "on" - will be updated by Read
-	if err := d.Set("state", "on"); err != nil {
-		return nil, fmt.Errorf("failed to set state: %w", err)
 	}
 
 	d.SetId(fmt.Sprintf("power-node-%d", node))

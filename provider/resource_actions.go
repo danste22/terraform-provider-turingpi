@@ -75,6 +75,9 @@ func resourceStorageRepairCreate(ctx context.Context, d *schema.ResourceData, me
 	if err := clientFromMeta(meta).PostJSON(ctx, "/api/bmc/storage/repair", map[string]bool{"confirm": true}, nil); err != nil {
 		return diag.FromErr(fmt.Errorf("storage repair: %w", err))
 	}
+	if err := waitForBMCReady(ctx, clientFromMeta(meta), 120); err != nil {
+		return diag.FromErr(fmt.Errorf("the BMC did not come back after the storage repair: %w", err))
+	}
 	d.SetId("storage-repair")
 	_ = d.Set("last_run", time.Now().UTC().Format(time.RFC3339))
 	return nil
@@ -157,14 +160,24 @@ func resourceUSBNode1Write(ctx context.Context, d *schema.ResourceData, meta int
 		return diag.FromErr(fmt.Errorf("setting node 1 USB route: %w", err))
 	}
 	d.SetId("usb-node1")
-	return nil
+	return resourceUSBNode1Read(ctx, d, meta)
 }
 
-func resourceUSBNode1Read(_ context.Context, d *schema.ResourceData, _ interface{}) diag.Diagnostics {
-	if d.Id() == "" {
-		d.SetId("usb-node1")
+func resourceUSBNode1Read(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	var answer struct {
+		Response []struct {
+			Result bool `json:"result"`
+		} `json:"response"`
 	}
-	return nil
+	// The route can only be read in the legacy form.
+	query := url.Values{"opt": {"get"}, "type": {"usb_node1"}}
+	if err := clientFromMeta(meta).LegacyGet(ctx, query, &answer); err != nil {
+		return diag.FromErr(fmt.Errorf("reading node 1 USB route: %w", err))
+	}
+	if len(answer.Response) == 0 {
+		return diag.Errorf("reading node 1 USB route: the BMC sent no result")
+	}
+	return diag.FromErr(d.Set("alternative_port", answer.Response[0].Result))
 }
 
 func resourceUSBNode1Delete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

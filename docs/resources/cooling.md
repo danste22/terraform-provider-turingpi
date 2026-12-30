@@ -15,16 +15,16 @@ Requires bmcd hive 2.59.0.
 
 ```hcl
 resource "turingpi_cooling" "fan" {
-  device = "cooling_device0"
+  device = "system fan"
   mode   = "auto"
 }
 ```
 
 ## Argument Reference
 
-- `device` - (Required, String, ForceNew) Cooling device name as reported by `GET /api/bmc/cooling`.
+- `device` - (Required, String, ForceNew) Cooling device name as reported by `GET /api/bmc/cooling`, for example `system fan`.
 - `mode` - (Optional, String) `manual` holds a step. `auto` returns the fan to the governor. Defaults to `manual`.
-- `speed` - (Optional, Integer) Fan step, 0 to `max_speed`. Required in manual mode.
+- `speed` - (Optional, Integer) Fan step, 0 to `max_speed`. Required in manual mode. Not compared with the board in `auto` mode, where the governor changes it.
 
 ## Attribute Reference
 
@@ -34,6 +34,6 @@ resource "turingpi_cooling" "fan" {
 ## Import
 
 ```shell
-terraform import turingpi_cooling.fan cooling-cooling_device0
+terraform import turingpi_cooling.fan "cooling-system fan"
 ```
 

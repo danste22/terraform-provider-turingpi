@@ -18,6 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `turingpi_flash` can write a node image from the SD card (`firmware_sdcard`).
 - README provider pin is `~> 2.0.0`.
 
+### Fixed
+
+- `turingpi_ssh_keys` deleted every key on each write and then added yours again. Keys are now compared by fingerprint, added before others are removed, and destroy removes only the listed keys.
+- `turingpi_bmc_firmware` uploads were refused because the file name was not sent.
+- Reboot and reload with `wait_for_ready` timed out on a healthy board, and later resources in the run failed with 401. The provider logs in again when the board ended the session. `turingpi_storage_repair` waits for the board too.
+- `turingpi_network_address` could not change the IP address. The change is now confirmed at the new address. New argument `confirm_address` for `dhcp`.
+- Changes made outside Terraform are now shown for `power`, `hostname`, `usb`, `usb_node1`, `config`, `firmware`, `firmware_sources`, `network_address`, `network_switch`, `tls_certificate`, `tls_acme`, `client_ca`, `cooling` and `ssh_keys`. Import reads these arguments where the board reports them.
+- `turingpi_cooling` with `mode = "auto"` showed a change on every plan.
+- `turingpi_otlp` left a removed endpoint, CA certificate or header on the board, also after destroy. `turingpi_tls_acme` did the same with the EAB key.
+- `turingpi_config` reported success when the board could not apply a field.
+- Another `node` on `power`, `usb_boot`, `node_to_msd` and `clear_usb_boot` replaces the resource, so the old node is cleaned up.
+- The first apply after importing `turingpi_bmc_firmware` no longer starts an upgrade.
+- A refusal in the board's older response form is shown as text, not as JSON.
+- `insecure = true` keeps Go's proxy and connection timeout defaults. Two provider configurations in one process no longer share an HTTP client.
+
 ### Added
 
 - Data sources: `health`, `nodes`, `storage`, `access`, `config`, `hostname`, `thermal`, `network`, `sdcard_files`, firmware catalogue, network address/switch/QoS, `ntp`, `cooling`, TLS, SSH keys, `otlp`.

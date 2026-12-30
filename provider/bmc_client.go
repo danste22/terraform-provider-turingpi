@@ -34,6 +34,7 @@ type BMCClient struct {
 	Endpoint string
 	Token    string
 	HTTP     *http.Client
+	session  *session
 }
 
 func (c *BMCClient) http() *http.Client {
@@ -81,7 +82,16 @@ func readProblem(resp *http.Response) error {
 		}
 		return fmt.Errorf("%w%s", problem, authHint(resp.StatusCode))
 	}
-	return fmt.Errorf("BMC returned status %d: %s%s", resp.StatusCode, strings.TrimSpace(string(raw)), authHint(resp.StatusCode))
+	message := strings.TrimSpace(string(raw))
+	var legacy struct {
+		Response []struct {
+			Result string `json:"result"`
+		} `json:"response"`
+	}
+	if json.Unmarshal(raw, &legacy) == nil && len(legacy.Response) > 0 && legacy.Response[0].Result != "" {
+		message = legacy.Response[0].Result
+	}
+	return fmt.Errorf("BMC returned status %d: %s%s", resp.StatusCode, message, authHint(resp.StatusCode))
 }
 
 func decodeSuccess(resp *http.Response, dest interface{}) error {

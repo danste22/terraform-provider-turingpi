@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -98,6 +99,14 @@ func resourceUSBRead(ctx context.Context, d *schema.ResourceData, meta interface
 	}
 	if err := d.Set("current_route", currentRoute); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set current_route: %w", err))
+	}
+	if len(status) == 0 || strings.EqualFold(status[0].Mode, "flash") {
+		return nil // nothing to compare with; a flash is a passing state
+	}
+	for name, value := range map[string]interface{}{"mode": currentMode, "node": currentNode, "route": currentRoute} {
+		if err := d.Set(name, value); err != nil {
+			return diag.FromErr(fmt.Errorf("failed to set %s: %w", name, err))
+		}
 	}
 	return nil
 }

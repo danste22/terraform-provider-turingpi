@@ -133,7 +133,7 @@ func resourceFlashCreate(ctx context.Context, d *schema.ResourceData, meta inter
 
 	firmwarePath := d.Get("firmware_file").(string)
 
-	if err := flashFirmwareFile(ctx, config.Endpoint, config.Token, node, apiNode, firmwarePath); err != nil {
+	if err := flashFirmwareFile(ctx, clientFromMeta(config), node, apiNode, firmwarePath); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -146,7 +146,7 @@ func resourceFlashCreate(ctx context.Context, d *schema.ResourceData, meta inter
 // then poll until Done. node is 1-indexed; apiNode is the 0-indexed value the
 // flash API expects. Known broken on current BMC firmware (issue #63): the BMC
 // reports Done before the eMMC write completes, so prefer the URL-based flash.
-func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNode int, firmwarePath string) error {
+func flashFirmwareFile(ctx context.Context, client *BMCClient, node, apiNode int, firmwarePath string) error {
 	// Open the firmware file
 	file, err := os.Open(firmwarePath) // #nosec G304 -- operator-supplied firmware path
 	if err != nil {
@@ -165,7 +165,6 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 	})
 
 	// Step 1: Power off the node before flashing
-	client := bmcAPI(endpoint, token)
 	if err := setNodePower(ctx, client, node, false); err != nil {
 		return fmt.Errorf("failed to power off node before flash: %w", err)
 	}
@@ -190,13 +189,13 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 
 	// Step 3: Upload the firmware file as a raw streaming POST.
 	tflog.Info(ctx, "uploading firmware to BMC", map[string]interface{}{"bytes": fileSize})
-	if err := uploadFlashStream(ctx, endpoint, token, handleStr, file, fileSize); err != nil {
+	if err := uploadFlashStream(ctx, client, handleStr, file, fileSize); err != nil {
 		return err
 	}
 
 	tflog.Info(ctx, "upload complete, waiting for flash to finish")
 
-	if err := pollFlashUntilDone(ctx, endpoint, token, 25*time.Minute); err != nil {
+	if err := pollFlashUntilDone(ctx, client, 25*time.Minute); err != nil {
 		return err
 	}
 	tflog.Info(ctx, "flash completed successfully", map[string]interface{}{"node": node})
@@ -206,7 +205,7 @@ func flashFirmwareFile(ctx context.Context, endpoint, token string, node, apiNod
 // resourceFlashFromURL drives the BMC's URL-based flash path for the
 // turingpi_flash resource: it delegates to flashFirmwareURL and records state.
 func resourceFlashFromURL(ctx context.Context, d *schema.ResourceData, config *ProviderConfig, node, apiNode int, firmwareURL string) diag.Diagnostics {
-	if err := flashFirmwareURL(ctx, config.Endpoint, config.Token, node, apiNode, firmwareURL); err != nil {
+	if err := flashFirmwareURL(ctx, clientFromMeta(config), node, apiNode, firmwareURL); err != nil {
 		return diag.FromErr(err)
 	}
 	d.SetId(fmt.Sprintf("flash-node-%d", node))
@@ -214,18 +213,17 @@ func resourceFlashFromURL(ctx context.Context, d *schema.ResourceData, config *P
 }
 
 func resourceFlashFromSDCard(ctx context.Context, d *schema.ResourceData, config *ProviderConfig, node, apiNode int, sdcardPath string) diag.Diagnostics {
-	if err := flashFirmwareSDCard(ctx, config.Endpoint, config.Token, node, apiNode, sdcardPath); err != nil {
+	if err := flashFirmwareSDCard(ctx, clientFromMeta(config), node, apiNode, sdcardPath); err != nil {
 		return diag.FromErr(err)
 	}
 	d.SetId(fmt.Sprintf("flash-node-%d", node))
 	return nil
 }
 
-func flashFirmwareSDCard(ctx context.Context, endpoint, token string, node, apiNode int, sdcardPath string) error {
+func flashFirmwareSDCard(ctx context.Context, client *BMCClient, node, apiNode int, sdcardPath string) error {
 	tflog.Info(ctx, "flashing node from SD card", map[string]interface{}{
 		"node": node, "path": sdcardPath,
 	})
-	client := bmcAPI(endpoint, token)
 	if err := setNodePower(ctx, client, node, false); err != nil {
 		return fmt.Errorf("failed to power off node before flash: %w", err)
 	}
@@ -240,7 +238,7 @@ func flashFirmwareSDCard(ctx context.Context, endpoint, token string, node, apiN
 	if err := client.LegacyPost(ctx, query, nil); err != nil {
 		return fmt.Errorf("SD-card flash initiation failed: %w", err)
 	}
-	if err := pollFlashUntilDone(ctx, endpoint, token, 25*time.Minute); err != nil {
+	if err := pollFlashUntilDone(ctx, client, 25*time.Minute); err != nil {
 		return err
 	}
 	tflog.Info(ctx, "flash completed successfully", map[string]interface{}{"node": node})
@@ -252,13 +250,12 @@ func flashFirmwareSDCard(ctx context.Context, endpoint, token string, node, apiN
 // completes, avoiding the streaming-flash Done-too-early bug (issue #63). node
 // is 1-indexed (power API); apiNode is the 0-indexed value the flash API
 // expects. Shared by turingpi_flash and turingpi_node.
-func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode int, firmwareURL string) error {
+func flashFirmwareURL(ctx context.Context, client *BMCClient, node, apiNode int, firmwareURL string) error {
 	tflog.Info(ctx, "flashing node from URL", map[string]interface{}{
 		"node": node, "url": firmwareURL,
 	})
 
 	// Power off the node before flashing.
-	client := bmcAPI(endpoint, token)
 	if err := setNodePower(ctx, client, node, false); err != nil {
 		return fmt.Errorf("failed to power off node before flash: %w", err)
 	}
@@ -271,7 +268,7 @@ func flashFirmwareURL(ctx context.Context, endpoint, token string, node, apiNode
 
 	tflog.Info(ctx, "BMC is pulling firmware", map[string]interface{}{"url": firmwareURL})
 
-	if err := pollFlashUntilDone(ctx, endpoint, token, 25*time.Minute); err != nil {
+	if err := pollFlashUntilDone(ctx, client, 25*time.Minute); err != nil {
 		return err
 	}
 	tflog.Info(ctx, "flash completed successfully", map[string]interface{}{"node": node})
@@ -291,7 +288,7 @@ func flashInitQuery(apiNode int, firmwareURL string) url.Values {
 
 // pollFlashUntilDone polls /api/bmc?opt=get&type=flash every 5s until the BMC
 // reports Done or Error, or the timeout fires.
-func pollFlashUntilDone(ctx context.Context, endpoint, token string, timeout time.Duration) error {
+func pollFlashUntilDone(ctx context.Context, client *BMCClient, timeout time.Duration) error {
 	deadline := time.After(timeout)
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -303,7 +300,7 @@ func pollFlashUntilDone(ctx context.Context, endpoint, token string, timeout tim
 		case <-deadline:
 			return fmt.Errorf("flash operation timed out after %s", timeout)
 		case <-ticker.C:
-			status, err := getFlashStatus(ctx, endpoint, token)
+			status, err := getFlashStatus(ctx, client)
 			if err != nil {
 				tflog.Warn(ctx, "failed to get flash status", map[string]interface{}{"error": err.Error()})
 				continue
@@ -344,7 +341,7 @@ func pollFlashUntilDone(ctx context.Context, endpoint, token string, timeout tim
 // rejects (see issue #46) -- the multipart prologue and epilogue are
 // pre-built so the request can be sent with an explicit Content-Length and
 // the file body streamed in between.
-func uploadFlashStream(ctx context.Context, endpoint, token, handle string, file *os.File, fileSize int64) error {
+func uploadFlashStream(ctx context.Context, client *BMCClient, handle string, file *os.File, fileSize int64) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return fmt.Errorf("failed to seek firmware file: %w", err)
 	}
@@ -374,16 +371,16 @@ func uploadFlashStream(ctx context.Context, endpoint, token, handle string, file
 
 	body := io.MultiReader(bytes.NewReader(prologueBytes), file, bytes.NewReader(epilogueBytes))
 
-	uploadURL := fmt.Sprintf("%s/api/bmc/upload/%s", endpoint, handle)
+	uploadURL := fmt.Sprintf("%s/api/bmc/upload/%s", client.Endpoint, handle)
 	req, err := http.NewRequestWithContext(ctx, "POST", uploadURL, body)
 	if err != nil {
 		return fmt.Errorf("failed to create upload request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Authorization", "Bearer "+client.Token)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	req.ContentLength = int64(len(prologueBytes)) + fileSize + int64(len(epilogueBytes))
 
-	resp, err := HTTPClient.Do(req)
+	resp, err := client.http().Do(req)
 	if err != nil {
 		return fmt.Errorf("firmware upload failed: %w", err)
 	}
@@ -397,12 +394,12 @@ func uploadFlashStream(ctx context.Context, endpoint, token, handle string, file
 	return nil
 }
 
-func getFlashStatus(ctx context.Context, endpoint, token string) (*flashStatusResponse, error) {
+func getFlashStatus(ctx context.Context, client *BMCClient) (*flashStatusResponse, error) {
 	query := url.Values{}
 	query.Set("opt", "get")
 	query.Set("type", "flash")
 	var raw []byte
-	if err := bmcAPI(endpoint, token).LegacyGet(ctx, query, &raw); err != nil {
+	if err := client.LegacyGet(ctx, query, &raw); err != nil {
 		return nil, fmt.Errorf("flash status request failed: %w", err)
 	}
 	status, err := parseFlashStatusJSON(raw)

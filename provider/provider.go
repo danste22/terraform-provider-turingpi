@@ -2,8 +2,8 @@ package provider
 
 import (
 	"context"
-	"crypto/tls"
 	"net/http"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -21,17 +21,6 @@ type ProviderConfig struct {
 	Endpoint   string
 	HTTPClient *http.Client
 	BMC        *BMCClient
-}
-
-func newHTTPClient(insecure bool) *http.Client {
-	transport := http.DefaultTransport
-	if insecure {
-		transport = &http.Transport{
-			// #nosec G402 -- operator opt-in for BMC self-signed certificates
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // G402: operator opt-in
-		}
-	}
-	return &http.Client{Transport: newRetryTransport(transport)}
 }
 
 func Provider() *schema.Provider {
@@ -138,21 +127,19 @@ func Provider() *schema.Provider {
 func configureProvider(ctx context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
 	username := d.Get("username").(string)
 	password := d.Get("password").(string)
-	endpoint := d.Get("endpoint").(string)
+	endpoint := strings.TrimRight(d.Get("endpoint").(string), "/")
 	insecure := d.Get("insecure").(bool)
 
-	client := newHTTPClient(insecure)
-	HTTPClient = client
-
-	token, err := authenticate(ctx, client, endpoint, username, password)
-	if err != nil {
+	login := newSession(endpoint, username, password, insecure)
+	if _, err := login.renew(ctx, ""); err != nil {
 		return nil, diag.FromErr(err)
 	}
+	client := &http.Client{Transport: login}
 
 	return &ProviderConfig{
-		Token:      token,
+		Token:      login.token,
 		Endpoint:   endpoint,
 		HTTPClient: client,
-		BMC:        &BMCClient{Endpoint: endpoint, Token: token, HTTP: client},
+		BMC:        &BMCClient{Endpoint: endpoint, Token: login.token, HTTP: client, session: login},
 	}, nil
 }

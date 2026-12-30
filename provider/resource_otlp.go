@@ -21,7 +21,7 @@ func resourceOTLP() *schema.Resource {
 			"enabled": {
 				Type:        schema.TypeBool,
 				Required:    true,
-				Description: "True exports log records. False keeps the stored endpoint and headers.",
+				Description: "True exports log records. False stops the export and keeps the other settings on the board.",
 			},
 			"endpoint": {
 				Type:        schema.TypeString,
@@ -62,22 +62,16 @@ func resourceOTLP() *schema.Resource {
 }
 
 func resourceOTLPWrite(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	// bmcd keeps what a request leaves out, so everything is always sent.
 	payload := map[string]interface{}{
 		"enabled":        d.Get("enabled").(bool),
+		"endpoint":       d.Get("endpoint").(string),
+		"ca_certificate": nil,
+		"headers":        d.Get("headers").(map[string]interface{}),
 		"include_kernel": d.Get("include_kernel").(bool),
-	}
-	if endpoint := d.Get("endpoint").(string); endpoint != "" {
-		payload["endpoint"] = endpoint
 	}
 	if ca := d.Get("ca_certificate").(string); ca != "" {
 		payload["ca_certificate"] = ca
-	}
-	if raw, ok := d.GetOk("headers"); ok {
-		headers := map[string]string{}
-		for name, value := range raw.(map[string]interface{}) {
-			headers[name] = value.(string)
-		}
-		payload["headers"] = headers
 	}
 	if err := clientFromMeta(meta).PutJSON(ctx, "/api/bmc/otlp", payload, nil); err != nil {
 		return diag.FromErr(fmt.Errorf("setting OTLP export: %w", err))
@@ -94,11 +88,10 @@ func resourceOTLPRead(ctx context.Context, d *schema.ResourceData, meta interfac
 	if enabled, ok := raw["enabled"].(bool); ok {
 		_ = d.Set("enabled", enabled)
 	}
-	if endpoint, ok := raw["endpoint"].(string); ok {
-		_ = d.Set("endpoint", endpoint)
-	}
-	if ca, ok := raw["ca_certificate"].(string); ok {
-		_ = d.Set("ca_certificate", ca)
+	for _, name := range []string{"endpoint", "ca_certificate"} {
+		if err := refreshString(d, name, raw[name]); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 	if include, ok := raw["include_kernel"].(bool); ok {
 		_ = d.Set("include_kernel", include)
@@ -116,7 +109,9 @@ func resourceOTLPRead(ctx context.Context, d *schema.ResourceData, meta interfac
 }
 
 func resourceOTLPDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	if err := clientFromMeta(meta).PutJSON(ctx, "/api/bmc/otlp", map[string]bool{"enabled": false}, nil); err != nil {
+	if err := clientFromMeta(meta).PutJSON(ctx, "/api/bmc/otlp", map[string]interface{}{
+		"enabled": false, "endpoint": "", "ca_certificate": nil, "headers": map[string]string{},
+	}, nil); err != nil {
 		return diag.FromErr(fmt.Errorf("disabling OTLP export: %w", err))
 	}
 	d.SetId("")

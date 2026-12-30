@@ -132,7 +132,7 @@ In addition to all arguments above, the following attributes are exported:
 
 ## Readiness Check
 
-When `wait_for_ready = true`, the provider polls the BMC's `/api/bmc/about` endpoint until it responds with HTTP 200, indicating the daemon is ready to accept commands.
+When `wait_for_ready = true`, the provider waits until the daemon refuses the old session, which shows that it has restarted, and then logs in again. The rest of the run uses the new session.
 
 ## API Endpoint Used
 

@@ -61,9 +61,7 @@ func resourceHostnameRead(ctx context.Context, d *schema.ResourceData, meta inte
 	}
 	if doc.OnNextBoot != nil {
 		_ = d.Set("on_next_boot", *doc.OnNextBoot)
-		if d.Get("name").(string) == "" {
-			_ = d.Set("name", *doc.OnNextBoot)
-		}
+		_ = d.Set("name", *doc.OnNextBoot)
 	}
 	d.SetId("hostname")
 	return nil

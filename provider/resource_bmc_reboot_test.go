@@ -100,55 +100,6 @@ func TestRebootBMC(t *testing.T) {
 	}
 }
 
-func TestCheckBMCReady(t *testing.T) {
-	tests := []struct {
-		name           string
-		serverResponse int
-		wantReady      bool
-	}{
-		{
-			name:           "BMC ready",
-			serverResponse: http.StatusOK,
-			wantReady:      true,
-		},
-		{
-			name:           "BMC not ready - 500",
-			serverResponse: http.StatusInternalServerError,
-			wantReady:      false,
-		},
-		{
-			name:           "BMC not ready - 503",
-			serverResponse: http.StatusServiceUnavailable,
-			wantReady:      false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				// Verify it's checking the about endpoint
-				if r.URL.Path != "/api/bmc/about" {
-					t.Errorf("expected /api/bmc/about, got %s", r.URL.Path)
-				}
-
-				w.WriteHeader(tt.serverResponse)
-				hiveJSON(w, aboutDocument{API: "1.0"})
-			}))
-			defer server.Close()
-
-			originalClient := HTTPClient
-			HTTPClient = server.Client()
-			defer func() { HTTPClient = originalClient }()
-
-			ready := checkBMCReady(context.Background(), bmcAPI(server.URL, "test-token"))
-
-			if ready != tt.wantReady {
-				t.Errorf("checkBMCReady() = %v, want %v", ready, tt.wantReady)
-			}
-		})
-	}
-}
-
 func TestResourceBMCRebootCRUD(t *testing.T) {
 	rebootCalled := 0
 	aboutCalled := 0
@@ -232,62 +183,5 @@ func TestResourceBMCRebootCRUD(t *testing.T) {
 	}
 	if d.Id() != "" {
 		t.Errorf("expected empty ID after delete, got '%s'", d.Id())
-	}
-}
-
-func TestResourceBMCRebootCreate_WithWait(t *testing.T) {
-	rebootCalled := false
-	aboutCallCount := 0
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/bmc/reboot" {
-			rebootCalled = true
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-
-		if r.URL.Path == "/api/bmc/about" {
-			aboutCallCount++
-			// Simulate BMC becoming ready after reboot
-			w.WriteHeader(http.StatusOK)
-			hiveJSON(w, aboutDocument{API: "1.0"})
-			return
-		}
-
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	defer server.Close()
-
-	originalClient := HTTPClient
-	HTTPClient = server.Client()
-	defer func() { HTTPClient = originalClient }()
-
-	config := &ProviderConfig{
-		Endpoint: server.URL,
-		Token:    "test-token",
-	}
-
-	resource := resourceBMCReboot()
-	d := resource.TestResourceData()
-
-	// Enable wait_for_ready with short timeout
-	if err := d.Set("wait_for_ready", true); err != nil {
-		t.Fatalf("failed to set wait_for_ready: %v", err)
-	}
-	if err := d.Set("ready_timeout", 10); err != nil {
-		t.Fatalf("failed to set ready_timeout: %v", err)
-	}
-
-	diags := resourceBMCRebootCreate(context.TODO(), d, config)
-	if diags.HasError() {
-		t.Errorf("Create returned error: %v", diags)
-	}
-
-	if !rebootCalled {
-		t.Error("expected reboot to be called")
-	}
-
-	if aboutCallCount == 0 {
-		t.Error("expected about endpoint to be called for readiness check")
 	}
 }

@@ -20,10 +20,9 @@ func responseBody(resp *http.Response) string {
 }
 
 // authHint returns a short suffix pointing at a stale session token when the
-// BMC responds 401, and an empty string otherwise. The provider does not
-// re-authenticate mid-apply (see configureProvider), so a token that expired
-// partway through a long-running apply surfaces as a 401 on whichever call
-// happens next.
+// BMC responds 401, and an empty string otherwise. The session logs in again on
+// its own, so this is left for a request that cannot be sent twice, such as a
+// streamed upload.
 func authHint(statusCode int) string {
 	if statusCode == http.StatusUnauthorized {
 		return " (BMC session token may have expired - re-run apply)"
@@ -33,8 +32,8 @@ func authHint(statusCode int) string {
 
 // checkPowerStatus returns "on" or "off" for the given 1-indexed node by
 // querying the BMC power endpoint.
-func checkPowerStatus(endpoint, token string, node int) (string, error) {
-	status, err := getPowerStatus(context.Background(), bmcAPI(endpoint, token))
+func checkPowerStatus(ctx context.Context, client *BMCClient, node int) (string, error) {
+	status, err := getPowerStatus(ctx, client)
 	if err != nil {
 		return "", fmt.Errorf("failed to read power status for node %d: %w", node, err)
 	}
@@ -44,9 +43,8 @@ func checkPowerStatus(endpoint, token string, node int) (string, error) {
 	return "off", nil
 }
 
-func checkBootStatus(ctx context.Context, endpoint string, node int, timeout int, token string, pattern string) (bool, error) {
+func checkBootStatus(ctx context.Context, client *BMCClient, node int, timeout int, pattern string) (bool, error) {
 	deadline := time.Now().Add(time.Duration(timeout) * time.Second)
-	client := bmcAPI(endpoint, token)
 
 	for time.Now().Before(deadline) {
 		if err := ctx.Err(); err != nil {

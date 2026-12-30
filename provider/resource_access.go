@@ -2,7 +2,13 @@ package provider
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -46,6 +52,7 @@ func resourcePasswordWrite(ctx context.Context, d *schema.ResourceData, meta int
 	if err := clientFromMeta(meta).PostJSON(ctx, "/api/bmc/access/password", payload, nil); err != nil {
 		return diag.FromErr(fmt.Errorf("changing password: %w", err))
 	}
+	clientFromMeta(meta).session.passwordChanged(payload["username"], payload["new_password"])
 	d.SetId("password-" + payload["username"])
 	return nil
 }
@@ -61,7 +68,7 @@ func resourcePasswordDelete(_ context.Context, d *schema.ResourceData, _ interfa
 
 func resourceSSHKeys() *schema.Resource {
 	return &schema.Resource{
-		Description:   "Manages the SSH public keys root trusts.",
+		Description:   "Manages the SSH public keys root trusts. An apply removes every key that is not listed.",
 		CreateContext: resourceSSHKeysWrite,
 		ReadContext:   resourceSSHKeysRead,
 		UpdateContext: resourceSSHKeysWrite,
@@ -71,7 +78,7 @@ func resourceSSHKeys() *schema.Resource {
 			"keys": {
 				Type:        schema.TypeSet,
 				Required:    true,
-				Description: "Public keys as they appear in a .pub file.",
+				Description: "Public keys as they appear in a .pub file. A key on the board that is not listed shows up in the plan as its fingerprint.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 			"document": {
@@ -83,77 +90,128 @@ func resourceSSHKeys() *schema.Resource {
 	}
 }
 
-type sshKeyList struct {
-	Keys []struct {
-		Key         string `json:"key"`
-		Fingerprint string `json:"fingerprint"`
-	} `json:"keys"`
+const sshKeysPath = "/api/bmc/access/ssh-keys"
+
+// sshKeyFingerprint returns what bmcd calls this key. The board never sends a
+// key back, only its fingerprint, so that is the only way to compare. State can
+// also hold a bare fingerprint: a key somebody else put on the board.
+func sshKeyFingerprint(line string) (fingerprint string, managed bool, err error) {
+	if strings.HasPrefix(line, "SHA256:") {
+		return line, false, nil
+	}
+	if fields := strings.Fields(line); len(fields) >= 2 {
+		blob, err := base64.StdEncoding.DecodeString(fields[1])
+		// The blob repeats its type: a length in four bytes, then the name.
+		if err == nil && len(blob) > 4+len(fields[0]) && string(blob[4:4+len(fields[0])]) == fields[0] {
+			sum := sha256.Sum256(blob)
+			return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:]), true, nil
+		}
+	}
+	return "", false, fmt.Errorf("%.40q is not a line of a .pub file (type, key, comment)", line)
+}
+
+// sshKeysOnBoard returns the fingerprints on the board, and the whole answer.
+func sshKeysOnBoard(ctx context.Context, client *BMCClient) ([]string, string, error) {
+	var raw json.RawMessage
+	if err := client.GetJSON(ctx, sshKeysPath, nil, &raw); err != nil {
+		return nil, "", fmt.Errorf("reading SSH keys: %w", err)
+	}
+	var list struct {
+		Keys []struct {
+			Fingerprint string `json:"fingerprint"`
+		} `json:"keys"`
+	}
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil, "", fmt.Errorf("reading SSH keys: %w", err)
+	}
+	fingerprints := make([]string, 0, len(list.Keys))
+	for _, key := range list.Keys {
+		if key.Fingerprint == "" {
+			return nil, "", errors.New("reading SSH keys: the board listed a key without a fingerprint")
+		}
+		fingerprints = append(fingerprints, key.Fingerprint)
+	}
+	return fingerprints, string(raw), nil
+}
+
+func removeSSHKey(ctx context.Context, client *BMCClient, fingerprint string) error {
+	if err := client.DeleteJSON(ctx, sshKeysPath, map[string]string{"fingerprint": fingerprint}, nil); err != nil {
+		return fmt.Errorf("removing SSH key %s: %w", fingerprint, err)
+	}
+	return nil
 }
 
 func resourceSSHKeysWrite(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := clientFromMeta(meta)
-	wanted := map[string]struct{}{}
+	wanted := map[string]string{}
 	for _, item := range d.Get("keys").(*schema.Set).List() {
-		wanted[item.(string)] = struct{}{}
+		fingerprint, _, err := sshKeyFingerprint(item.(string))
+		if err != nil {
+			return diag.FromErr(err)
+		}
+		wanted[fingerprint] = item.(string)
 	}
-	var current sshKeyList
-	if err := client.GetJSON(ctx, "/api/bmc/access/ssh-keys", nil, &current); err != nil {
-		return diag.FromErr(fmt.Errorf("reading SSH keys: %w", err))
+	present, _, err := sshKeysOnBoard(ctx, client)
+	if err != nil {
+		return diag.FromErr(err)
 	}
-	have := map[string]string{}
-	for _, key := range current.Keys {
-		have[key.Key] = key.Fingerprint
-		if _, ok := wanted[key.Key]; !ok {
-			if err := client.DeleteJSON(ctx, "/api/bmc/access/ssh-keys", map[string]string{"fingerprint": key.Fingerprint}, nil); err != nil {
-				return diag.FromErr(fmt.Errorf("removing SSH key: %w", err))
+	// Add first: if a step fails, the board never trusts fewer keys than needed.
+	for fingerprint, line := range wanted {
+		if !slices.Contains(present, fingerprint) {
+			if err := client.PostJSON(ctx, sshKeysPath, map[string]string{"key": line}, nil); err != nil {
+				return diag.FromErr(fmt.Errorf("adding SSH key %s: %w", fingerprint, err))
 			}
 		}
 	}
-	for key := range wanted {
-		if _, ok := have[key]; !ok {
-			if err := client.PostJSON(ctx, "/api/bmc/access/ssh-keys", map[string]string{"key": key}, nil); err != nil {
-				return diag.FromErr(fmt.Errorf("adding SSH key: %w", err))
+	for _, fingerprint := range present {
+		if _, ok := wanted[fingerprint]; !ok {
+			if err := removeSSHKey(ctx, client, fingerprint); err != nil {
+				return diag.FromErr(err)
 			}
 		}
 	}
-	d.SetId("ssh-keys")
 	return resourceSSHKeysRead(ctx, d, meta)
 }
 
 func resourceSSHKeysRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	var current sshKeyList
-	if err := clientFromMeta(meta).GetJSON(ctx, "/api/bmc/access/ssh-keys", nil, &current); err != nil {
-		return diag.FromErr(fmt.Errorf("reading SSH keys: %w", err))
-	}
-	keys := make([]string, 0, len(current.Keys))
-	for _, key := range current.Keys {
-		keys = append(keys, key.Key)
-	}
-	_ = d.Set("keys", keys)
-	encoded, err := marshalDocument(current)
+	present, document, err := sshKeysOnBoard(ctx, clientFromMeta(meta))
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	_ = d.Set("document", encoded)
+	known := map[string]string{}
+	for _, item := range d.Get("keys").(*schema.Set).List() {
+		if fingerprint, _, err := sshKeyFingerprint(item.(string)); err == nil {
+			known[fingerprint] = item.(string)
+		}
+	}
+	keys := make([]string, 0, len(present))
+	for _, fingerprint := range present {
+		if line, ok := known[fingerprint]; ok {
+			keys = append(keys, line)
+		} else {
+			keys = append(keys, fingerprint)
+		}
+	}
+	_ = d.Set("keys", keys)
+	_ = d.Set("document", document)
 	d.SetId("ssh-keys")
 	return nil
 }
 
+// resourceSSHKeysDelete removes the keys Terraform put there, and no others.
 func resourceSSHKeysDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := clientFromMeta(meta)
-	var current sshKeyList
-	if err := client.GetJSON(ctx, "/api/bmc/access/ssh-keys", nil, &current); err != nil {
-		return diag.FromErr(fmt.Errorf("reading SSH keys: %w", err))
+	present, _, err := sshKeysOnBoard(ctx, client)
+	if err != nil {
+		return diag.FromErr(err)
 	}
-	wanted := map[string]struct{}{}
 	for _, item := range d.Get("keys").(*schema.Set).List() {
-		wanted[item.(string)] = struct{}{}
-	}
-	for _, key := range current.Keys {
-		if _, ok := wanted[key.Key]; ok {
-			if err := client.DeleteJSON(ctx, "/api/bmc/access/ssh-keys", map[string]string{"fingerprint": key.Fingerprint}, nil); err != nil {
-				return diag.FromErr(fmt.Errorf("removing SSH key: %w", err))
-			}
+		fingerprint, managed, err := sshKeyFingerprint(item.(string))
+		if err != nil || !managed || !slices.Contains(present, fingerprint) {
+			continue
+		}
+		if err := removeSSHKey(ctx, client, fingerprint); err != nil {
+			return diag.FromErr(err)
 		}
 	}
 	d.SetId("")
@@ -212,6 +270,20 @@ func resourceClientCARead(ctx context.Context, d *schema.ResourceData, meta inte
 	}
 	_ = d.Set("document", encoded)
 	d.SetId("client-ca")
+	if ca, reported := raw["client_ca"]; reported {
+		view, _ := ca.(map[string]interface{})
+		if view == nil {
+			d.SetId("") // removed on the board
+			return nil
+		}
+		want := certificates(d.Get("pem").(string))
+		if len(want) > 0 && (view["fingerprint"] != want[0] || view["count"] != float64(len(want))) {
+			_ = d.Set("pem", "")
+		}
+	}
+	if header, _ := raw["identity_header"].(map[string]interface{}); d.Get("identity_header").(string) != "" && header != nil {
+		_ = d.Set("identity_header", header["name"])
+	}
 	return nil
 }
 

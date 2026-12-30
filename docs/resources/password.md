@@ -7,7 +7,7 @@ description: |-
 
 # turingpi_password (Resource)
 
-Changes a local BMC account password. Passwords are never read back into state. Destroy removes the resource from state and leaves the password on the board.
+Changes a local BMC account password. Passwords are never read back into state. Destroy removes the resource from state and leaves the password on the board. If this is the account the provider logs in with, the rest of the run uses the new password; change the provider `password` before the next plan.
 
 Requires bmcd hive 2.59.0.
 

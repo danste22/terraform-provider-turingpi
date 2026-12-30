@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/structure"
 )
 
 func resourceFirmwareSources() *schema.Resource {
@@ -20,9 +22,10 @@ func resourceFirmwareSources() *schema.Resource {
 		Importer:      importPassthrough(),
 		Schema: map[string]*schema.Schema{
 			"sources": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Description: "The sources document as JSON.",
+				Type:             schema.TypeString,
+				Required:         true,
+				Description:      "The sources document as JSON.",
+				DiffSuppressFunc: structure.SuppressJsonDiff,
 			},
 			"document": {
 				Type:        schema.TypeString,
@@ -49,6 +52,16 @@ func resourceFirmwareSourcesRead(ctx context.Context, d *schema.ResourceData, me
 	var raw json.RawMessage
 	if err := clientFromMeta(meta).GetJSON(ctx, "/api/bmc/firmware/sources", nil, &raw); err != nil {
 		return diag.FromErr(fmt.Errorf("reading firmware sources: %w", err))
+	}
+	if have := parseObject(string(raw)); have != nil {
+		err := refreshObject(d, "sources", have, func(want map[string]interface{}) bool {
+			asked, _ := want["sources"].([]interface{})
+			stored, _ := have["sources"].([]interface{})
+			return len(asked) == len(stored) && covers(want, have, false)
+		})
+		if err != nil {
+			return diag.FromErr(err)
+		}
 	}
 	_ = d.Set("document", string(raw))
 	d.SetId("firmware-sources")
@@ -118,9 +131,32 @@ func resourceFirmwareRead(ctx context.Context, d *schema.ResourceData, meta inte
 	if err := clientFromMeta(meta).GetJSON(ctx, "/api/bmc/firmware/slots", nil, &raw); err != nil {
 		return diag.FromErr(fmt.Errorf("reading firmware slots: %w", err))
 	}
+	_ = d.Set("version", firmwareInEffect(parseObject(string(raw)), d.Get("version").(string)))
 	_ = d.Set("document", string(raw))
 	d.SetId("firmware")
 	return nil
+}
+
+// firmwareInEffect returns the wanted version while it is staged or running, or
+// while the board cannot tell. Otherwise it returns what the board will run.
+func firmwareInEffect(slots map[string]interface{}, wanted string) string {
+	version := func(slot string) string {
+		object, _ := slots[slot].(map[string]interface{})
+		text, _ := object["version"].(string)
+		return strings.TrimPrefix(text, "v")
+	}
+	staged, running := version("staged"), version("running")
+	want := strings.TrimPrefix(wanted, "v")
+	switch {
+	case want != "" && (want == staged || want == running):
+		return wanted
+	case staged != "":
+		return staged
+	case slots["update_staged"] == true || running == "":
+		return wanted
+	default:
+		return running
+	}
 }
 
 func resourceFirmwareDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

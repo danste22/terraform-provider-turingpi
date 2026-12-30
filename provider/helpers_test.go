@@ -27,7 +27,7 @@ func TestCheckPowerStatus(t *testing.T) {
 		{4, "off"},
 	}
 	for _, c := range cases {
-		state, err := checkPowerStatus(server.URL, "token", c.node)
+		state, err := checkPowerStatus(context.Background(), bmcAPI(server.URL, "token"), c.node)
 		if err != nil {
 			t.Fatalf("node%d: unexpected error: %s", c.node, err)
 		}
@@ -43,7 +43,7 @@ func TestCheckPowerStatus_Error(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if _, err := checkPowerStatus(server.URL, "token", 1); err == nil {
+	if _, err := checkPowerStatus(context.Background(), bmcAPI(server.URL, "token"), 1); err == nil {
 		t.Fatal("expected error when BMC returns 500, got nil")
 	}
 }
@@ -76,7 +76,7 @@ func TestCheckBootStatus_Success(t *testing.T) {
 	defer server.Close()
 
 	// Use short timeout since mock server returns immediately
-	success, err := checkBootStatus(context.Background(), server.URL, 1, 1, "test-token", "login:")
+	success, err := checkBootStatus(context.Background(), bmcAPI(server.URL, "test-token"), 1, 1, "login:")
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
@@ -97,7 +97,7 @@ func TestCheckBootStatus_TokenInHeader(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, _ = checkBootStatus(context.Background(), server.URL, 1, 1, expectedToken, "login:")
+	_, _ = checkBootStatus(context.Background(), bmcAPI(server.URL, expectedToken), 1, 1, "login:")
 
 	expectedHeader := "Bearer " + expectedToken
 	if capturedAuth != expectedHeader {
@@ -126,7 +126,7 @@ func TestCheckBootStatus_NodeInURL(t *testing.T) {
 			}))
 			defer server.Close()
 
-			_, _ = checkBootStatus(context.Background(), server.URL, tc.node, 1, "token", "login:")
+			_, _ = checkBootStatus(context.Background(), bmcAPI(server.URL, "token"), tc.node, 1, "login:")
 
 			if capturedNode != tc.expectedNode {
 				t.Errorf("expected node=%s in URL, got node=%s", tc.expectedNode, capturedNode)
@@ -145,7 +145,7 @@ func TestCheckBootStatus_Timeout(t *testing.T) {
 
 	// Use very short timeout to speed up test
 	// Note: This test will take at least 1 second due to the timeout
-	success, err := checkBootStatus(context.Background(), server.URL, 1, 1, "token", "login:")
+	success, err := checkBootStatus(context.Background(), bmcAPI(server.URL, "token"), 1, 1, "login:")
 
 	if success {
 		t.Error("expected success=false on timeout")
@@ -162,7 +162,7 @@ func TestCheckBootStatus_Timeout(t *testing.T) {
 
 func TestCheckBootStatus_ConnectionError(t *testing.T) {
 	// Use invalid URL to simulate connection error
-	success, err := checkBootStatus(context.Background(), "http://localhost:99999", 1, 1, "token", "login:")
+	success, err := checkBootStatus(context.Background(), bmcAPI("http://localhost:99999", "token"), 1, 1, "login:")
 
 	if success {
 		t.Error("expected success=false on connection error")
@@ -185,7 +185,7 @@ func TestCheckBootStatus_URLConstruction(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, _ = checkBootStatus(context.Background(), server.URL, 2, 1, "token", "login:")
+	_, _ = checkBootStatus(context.Background(), bmcAPI(server.URL, "token"), 2, 1, "login:")
 
 	if capturedPath != "/api/bmc" {
 		t.Errorf("expected path /api/bmc, got %s", capturedPath)
@@ -226,7 +226,7 @@ func TestCheckBootStatus_LoginPromptVariations(t *testing.T) {
 			}))
 			defer server.Close()
 
-			success, _ := checkBootStatus(context.Background(), server.URL, 1, 1, "token", "login:")
+			success, _ := checkBootStatus(context.Background(), bmcAPI(server.URL, "token"), 1, 1, "login:")
 
 			if success != tc.expected {
 				t.Errorf("expected success=%v for response '%s', got %v", tc.expected, tc.response, success)
@@ -257,7 +257,7 @@ func TestCheckBootStatus_CustomPattern(t *testing.T) {
 			}))
 			defer server.Close()
 
-			success, _ := checkBootStatus(context.Background(), server.URL, 1, 1, "token", tc.pattern)
+			success, _ := checkBootStatus(context.Background(), bmcAPI(server.URL, "token"), 1, 1, tc.pattern)
 
 			if success != tc.expected {
 				t.Errorf("expected success=%v for pattern '%s' in response '%s', got %v", tc.expected, tc.pattern, tc.response, success)

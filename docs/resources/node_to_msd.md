@@ -83,7 +83,7 @@ resource "turingpi_node_to_msd" "recovery" {
 
 ## Argument Reference
 
-- `node` - (Required, Integer) The node number (1-4) to reboot into MSD mode.
+- `node` - (Required, Integer, ForceNew) The node number (1-4) to reboot into MSD mode.
 
 - `triggers` - (Optional, Map of String) A map of values that, when changed, will re-trigger MSD mode.
 
@@ -97,7 +97,7 @@ In addition to all arguments above, the following attributes are exported:
 ## Behavior Notes
 
 - **Create**: Reboots the specified node into MSD mode.
-- **Update**: If `node` or `triggers` change, MSD mode is re-triggered.
+- **Update**: If `triggers` changes, MSD mode is re-triggered. Another `node` replaces the resource.
 - **Read**: This is a trigger resource with no server-side state to read.
 - **Delete**: No action is taken; the node remains in its current state.
 

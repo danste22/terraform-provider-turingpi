@@ -147,7 +147,7 @@ output "current_firmware" {
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /api/bmc/about` | Get current firmware version |
-| `POST /api/bmc?opt=set&type=firmware&length=<bytes>` | Initiate firmware upload. Hive has no path form for this call. |
+| `POST /api/bmc?opt=set&type=firmware&file=<name>&length=<bytes>` | Initiate firmware upload. Hive has no path form for this call. |
 | `POST /api/bmc?opt=set&type=firmware&local&file=<path>` | Initiate local firmware upgrade. Hive has no path form for this call. |
 | `POST /api/bmc/upload/{handle}` | Upload firmware file data |
 | `POST /api/bmc/upload/{handle}/cancel` | Cancel firmware upload |
@@ -158,4 +158,6 @@ output "current_firmware" {
 ```shell
 terraform import turingpi_bmc_firmware.upgrade bmc-firmware
 ```
+
+The first apply after an import records `firmware_file` and does not start an upgrade.
 

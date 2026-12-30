@@ -7,7 +7,7 @@ description: |-
 
 # turingpi_firmware (Resource)
 
-Stages a firmware version from a catalogue source for the next boot. Destroy unstages it.
+Stages a firmware version from a catalogue source for the next boot. Destroy unstages it. If the version is neither staged nor running any more, for example after a rollback, the plan shows it.
 
 Requires bmcd hive 2.59.0.
 

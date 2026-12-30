@@ -24,6 +24,7 @@ func resourceUSBBoot() *schema.Resource {
 				Required:         true,
 				ValidateDiagFunc: validateNodeID,
 				Description:      "The node number (1-4) to enable USB boot mode for.",
+				ForceNew:         true,
 			},
 			"triggers": {
 				Type:        schema.TypeMap,
@@ -85,8 +86,8 @@ func resourceUSBBootUpdate(ctx context.Context, d *schema.ResourceData, meta int
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	// Re-enable if node or triggers changed
-	if d.HasChange("node") || d.HasChange("triggers") {
+	// Re-enable if triggers changed
+	if d.HasChange("triggers") {
 		if err := enableUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to enable USB boot for node %d: %w", node, err))
 		}

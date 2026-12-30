@@ -22,6 +22,7 @@ func resourceClearUSBBoot() *schema.Resource {
 				Required:         true,
 				ValidateDiagFunc: validateNodeID,
 				Description:      "The node number (1-4) to clear USB boot status for.",
+				ForceNew:         true,
 			},
 			"triggers": {
 				Type:        schema.TypeMap,
@@ -66,8 +67,8 @@ func resourceClearUSBBootUpdate(ctx context.Context, d *schema.ResourceData, met
 	config := meta.(*ProviderConfig)
 	node := d.Get("node").(int)
 
-	// Re-clear if node or triggers changed
-	if d.HasChange("node") || d.HasChange("triggers") {
+	// Re-clear if triggers changed
+	if d.HasChange("triggers") {
 		if err := clearUSBBoot(ctx, clientFromMeta(config), node); err != nil {
 			return diag.FromErr(fmt.Errorf("failed to clear USB boot for node %d: %w", node, err))
 		}

@@ -7,7 +7,7 @@ description: |-
 
 # turingpi_otlp (Resource)
 
-Sends BMC logs to an OpenTelemetry collector, or to VictoriaLogs, over OTLP/HTTP. Header values are never read back.
+Sends BMC logs to an OpenTelemetry collector, or to VictoriaLogs, over OTLP/HTTP. Header values are never read back. An argument you remove is removed from the board. Destroy switches the export off and clears the endpoint, the CA certificate and the headers.
 
 Requires bmcd hive 2.60.0.
 
@@ -26,7 +26,7 @@ resource "turingpi_otlp" "board" {
 
 ## Argument Reference
 
-- `enabled` - (Required, Boolean) True exports log records. False keeps the stored endpoint and headers.
+- `enabled` - (Required, Boolean) True exports log records. False stops the export and keeps the other settings on the board.
 - `endpoint` - (Optional, String) Full OTLP/HTTP URL. Required when `enabled` is true.
 - `ca_certificate` - (Optional, String) PEM. When set, the only roots the collector certificate is checked against.
 - `headers` - (Optional, Map of String, Sensitive) Request headers. Values are never returned.

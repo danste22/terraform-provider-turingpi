@@ -2,68 +2,47 @@ terraform {
   required_providers {
     turingpi = {
       source  = "freed-dev-llc/turingpi"
-      version = "~> 2.0.0"
+      version = "~> 2.0"
     }
   }
 }
 
 provider "turingpi" {}
 
-variable "firmware_path" {
-  description = "Path to the firmware image file"
+variable "firmware_url" {
+  description = "The https URL of the image for node 1. Without it, nothing is written."
   type        = string
-  default     = ""
+  default     = null
 }
 
-variable "boot_timeout" {
-  description = "Timeout in seconds to wait for boot completion"
-  type        = number
-  default     = 120
+resource "turingpi_flash" "node1" {
+  count = var.firmware_url == null ? 0 : 1
+
+  node         = 1
+  firmware_url = var.firmware_url
 }
 
-variable "boot_pattern" {
-  description = "Pattern to detect in UART output for boot verification"
-  type        = string
-  default     = "login:" # Use "machine is running and ready" for Talos Linux
+# Writing an image leaves the node off, so the power comes after it.
+resource "turingpi_power" "node" {
+  for_each = { 1 = "on", 2 = "on", 3 = "off", 4 = "on" }
+
+  node       = tonumber(each.key)
+  state      = each.value
+  depends_on = [turingpi_flash.node1]
 }
 
-# Fully provision node 1 with firmware and boot verification
-resource "turingpi_node" "node1" {
-  node                 = 1
-  power_state          = "on"
-  firmware_file        = var.firmware_path != "" ? var.firmware_path : null
-  boot_check           = true
-  boot_check_pattern   = var.boot_pattern
-  login_prompt_timeout = var.boot_timeout
-}
-
-# Provision node 2 without firmware flash
-resource "turingpi_node" "node2" {
-  node               = 2
-  power_state        = "on"
-  boot_check         = true
-  boot_check_pattern = var.boot_pattern
-}
-
-# Keep node 3 powered off
-resource "turingpi_node" "node3" {
-  node        = 3
-  power_state = "off"
-}
-
-# Node 4 - power on without boot check (faster)
-resource "turingpi_node" "node4" {
-  node        = 4
-  power_state = "on"
-  boot_check  = false
+# What node 1 wrote to its console, for example its login prompt.
+data "turingpi_uart" "node1" {
+  node       = 1
+  depends_on = [turingpi_power.node]
 }
 
 output "node_status" {
-  description = "Power state of all provisioned nodes"
-  value = {
-    node1 = turingpi_node.node1.power_state
-    node2 = turingpi_node.node2.power_state
-    node3 = turingpi_node.node3.power_state
-    node4 = turingpi_node.node4.power_state
-  }
+  description = "Whether each node is on."
+  value       = { for node, power in turingpi_power.node : node => power.current_state }
+}
+
+output "console" {
+  description = "The console of node 1 since the last read."
+  value       = data.turingpi_uart.node1.output
 }

@@ -172,6 +172,11 @@ actions:
           content:
             text/plain:
               schema: {type: string}
+  # An enum that is written as one type per value.
+  - target: $.components.schemas.SourceKind.oneOf
+    remove: true
+  - target: $.components.schemas.SourceKind
+    update: {type: string, enum: [github, http, local]}
   - target: $.components.schemas
     update:
       LegacyRefusal:
@@ -220,23 +225,97 @@ actions:
           gateway: {type: string}
           dns: {type: array, items: {type: string}}
           search: {type: string}
+      AddressLimits:
+        type: object
+        required: [prefix_min, prefix_max, window_default_s, window_min_s, window_max_s]
+        properties:
+          prefix_min: {type: integer}
+          prefix_max: {type: integer}
+          window_default_s: {type: integer, description: How long the board waits for a confirmation if a request does not say.}
+          window_min_s: {type: integer}
+          window_max_s: {type: integer}
       AddressView:
         type: object
         required: [running]
         properties:
-          running: {$ref: "#/components/schemas/AddressDocument"}
+          running: {description: What the board is on now., $ref: "#/components/schemas/AddressDocument"}
+          configured: {description: What a reboot comes back to., anyOf: [{$ref: "#/components/schemas/AddressDocument"}, {type: "null"}]}
+          file: {type: string, description: "Who wrote /etc/network/interfaces: bmcd, hand_edited or unreadable."}
+          file_backup: {type: [string, "null"], description: Where the copy of a hand-written file is.}
+          live:
+            type: object
+            description: What the primary interface has, read now.
+            properties:
+              mode: {type: string}
+              address: {type: [string, "null"], description: "With the prefix, for example 192.0.2.10/24."}
+              interface: {type: [string, "null"]}
+              gateway: {type: [string, "null"]}
+              dns: {type: array, items: {type: string}}
+              search: {type: [string, "null"]}
+          interfaces:
+            type: array
+            description: Every interface that is up and has an IPv4 address.
+            items:
+              type: object
+              properties:
+                name: {type: string}
+                addresses: {type: array, items: {type: string}}
+                mac: {type: string}
+                default_route: {type: boolean}
+          managed_interface: {type: string, description: The only interface whose address can be changed.}
+          managed_interface_present: {type: boolean, description: "False means that a change is refused."}
           pending:
             type: [object, "null"]
+            description: A change that waits for its confirmation.
             required: [token, document]
             properties:
               token: {type: string}
               document: {$ref: "#/components/schemas/AddressDocument"}
               window_s: {type: integer}
+          last_revert:
+            type: [object, "null"]
+            description: The last change that was put back.
+            properties:
+              reason: {type: string, description: "not_confirmed, requested or apply_failed."}
+              detail: {type: string}
+              document: {$ref: "#/components/schemas/AddressDocument"}
+          default_window_s: {type: integer}
       SwitchView:
         type: object
         required: [running]
         properties:
-          running: {$ref: "#/components/schemas/SwitchDocument"}
+          running: {description: What the switch does now., $ref: "#/components/schemas/SwitchDocument"}
+          confirmed: {description: What a reboot comes back to., anyOf: [{$ref: "#/components/schemas/SwitchDocument"}, {type: "null"}]}
+          pending:
+            type: [object, "null"]
+            description: A change that waits for its confirmation.
+            required: [token, document]
+            properties:
+              token: {type: string}
+              document: {$ref: "#/components/schemas/SwitchDocument"}
+              window_s: {type: integer}
+          last_revert:
+            type: [object, "null"]
+            description: The last change that was put back.
+            properties:
+              reason: {type: string, description: not_confirmed or requested.}
+              document: {$ref: "#/components/schemas/SwitchDocument"}
+          default_window_s: {type: integer}
+          link_speed_settings: {type: boolean, description: Whether link_speeds can be set on this board.}
+      SwitchMacs:
+        type: object
+        required: [entries, truncated]
+        properties:
+          entries:
+            type: array
+            items:
+              type: object
+              required: [port, mac]
+              properties:
+                port: {type: string}
+                mac: {type: string}
+                vlan: {type: [integer, "null"]}
+          truncated: {type: boolean, description: There are more than the 512 that are listed.}
       SwitchPending:
         type: object
         required: [token]
@@ -274,6 +353,12 @@ actions:
         gateway: {type: string}
         dns: {type: array, items: {type: string}}
         search: {type: string}
+  - target: $.paths['/api/bmc/network/address/limits'].get.responses['200']
+    update:
+      content: {application/json: {schema: {$ref: "#/components/schemas/AddressLimits"}}}
+  - target: $.paths['/api/bmc/network/switch/macs'].get.responses['200']
+    update:
+      content: {application/json: {schema: {$ref: "#/components/schemas/SwitchMacs"}}}
   - target: $.paths['/api/bmc/network/switch'].get.responses['200']
     update:
       content: {application/json: {schema: {$ref: "#/components/schemas/SwitchView"}}}

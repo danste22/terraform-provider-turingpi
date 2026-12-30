@@ -1,0 +1,1822 @@
+{
+ "getAbout": {
+  "kind": "object",
+  "about": "`GET /api/bmc/about` -- what this board and this daemon are.",
+  "fields": {
+   "api": {
+    "kind": "string",
+    "about": "The `/api/bmc` contract version, not a release of anything."
+   },
+   "bmcd_version": {
+    "kind": "string"
+   },
+   "board_model": {
+    "kind": "string",
+    "about": "From the board's EEPROM. Empty on a board that cannot be read, and on one whose EEPROM was never programmed, rather than absent: upstream's shape, and the interface renders the blank."
+   },
+   "board_revision": {
+    "kind": "string",
+    "about": "Same: empty when the EEPROM has no revision in it."
+   },
+   "board_serial": {
+    "kind": "string",
+    "about": "`None` when the EEPROM field is missing or blank after trimming."
+   },
+   "build_version": {
+    "kind": "string",
+    "about": "The same value as `bmcd_version`. The web interface reads this key for its \"Build version\" field and renders `vundefined` without it, so it is duplicated deliberately rather than left for the client to alias."
+   },
+   "buildroot": {
+    "kind": "string"
+   },
+   "buildtime": {
+    "kind": "string"
+   },
+   "hostname": {
+    "kind": "string"
+   },
+   "kernel": {
+    "kind": "string",
+    "about": "The running kernel. `\"unknown\"` when `uname` cannot be read; the one field an operator wants after a kernel bump."
+   },
+   "version": {
+    "kind": "string",
+    "about": "The firmware, from `/etc/os-release`. `\"unknown\"` when it cannot be read -- a string, because an About page with a gap is still worth rendering and this field has never been nullable."
+   }
+  }
+ },
+ "getAccess": {
+  "kind": "object",
+  "about": "Who may reach this board. See GET /api/bmc/access.",
+  "fields": {
+   "actor": {
+    "kind": "object",
+    "about": "How this request was authenticated.",
+    "fields": {
+     "name": {
+      "kind": "string"
+     },
+     "scheme": {
+      "kind": "string"
+     }
+    }
+   },
+   "client_ca": {
+    "kind": "object",
+    "about": "Null when this board trusts no proxy.",
+    "fields": {
+     "count": {
+      "kind": "integer",
+      "about": "Certificates in the bundle; all are trusted."
+     },
+     "fingerprint": {
+      "kind": "string",
+      "about": "SHA-256 over the DER, colon-separated."
+     },
+     "issuer": {
+      "kind": "string"
+     },
+     "not_after": {
+      "kind": "string"
+     },
+     "subject": {
+      "kind": "string"
+     }
+    }
+   },
+   "client_ca_pinned_in_config": {
+    "kind": "boolean"
+   },
+   "factory_password": {
+    "kind": "boolean",
+    "about": "True while the board is still on root / turing. `/api/bmc/authenticate`, `/api/bmc/logout`, `/api/bmc/access`, `/api/bmc/access/password`, `GET /api/bmc/storage` and `POST /api/bmc/storage/repair` are then the only calls that answer."
+   },
+   "identity_header": {
+    "kind": "object",
+    "fields": {
+     "name": {
+      "kind": "string"
+     },
+     "source": {
+      "kind": "string"
+     }
+    }
+   },
+   "local_account": {
+    "kind": "string"
+   }
+  }
+ },
+ "getAddress": {
+  "kind": "object",
+  "fields": {
+   "configured": {
+    "kind": "object",
+    "about": "What a reboot comes back to.",
+    "fields": {
+     "address": {
+      "kind": "string"
+     },
+     "dns": {
+      "kind": "list",
+      "item": {
+       "kind": "string"
+      }
+     },
+     "gateway": {
+      "kind": "string"
+     },
+     "mode": {
+      "kind": "string"
+     },
+     "prefix": {
+      "kind": "integer"
+     },
+     "search": {
+      "kind": "string"
+     }
+    }
+   },
+   "default_window_s": {
+    "kind": "integer"
+   },
+   "file": {
+    "kind": "string",
+    "about": "Who wrote /etc/network/interfaces: bmcd, hand_edited or unreadable."
+   },
+   "file_backup": {
+    "kind": "string",
+    "about": "Where the copy of a hand-written file is."
+   },
+   "interfaces": {
+    "kind": "list",
+    "about": "Every interface that is up and has an IPv4 address.",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "addresses": {
+       "kind": "list",
+       "item": {
+        "kind": "string"
+       }
+      },
+      "default_route": {
+       "kind": "boolean"
+      },
+      "mac": {
+       "kind": "string"
+      },
+      "name": {
+       "kind": "string"
+      }
+     }
+    }
+   },
+   "last_revert": {
+    "kind": "object",
+    "about": "The last change that was put back.",
+    "fields": {
+     "detail": {
+      "kind": "string"
+     },
+     "document": {
+      "kind": "object",
+      "fields": {
+       "address": {
+        "kind": "string"
+       },
+       "dns": {
+        "kind": "list",
+        "item": {
+         "kind": "string"
+        }
+       },
+       "gateway": {
+        "kind": "string"
+       },
+       "mode": {
+        "kind": "string"
+       },
+       "prefix": {
+        "kind": "integer"
+       },
+       "search": {
+        "kind": "string"
+       }
+      }
+     },
+     "reason": {
+      "kind": "string",
+      "about": "not_confirmed, requested or apply_failed."
+     }
+    }
+   },
+   "live": {
+    "kind": "object",
+    "about": "What the primary interface has, read now.",
+    "fields": {
+     "address": {
+      "kind": "string",
+      "about": "With the prefix, for example 192.0.2.10/24."
+     },
+     "dns": {
+      "kind": "list",
+      "item": {
+       "kind": "string"
+      }
+     },
+     "gateway": {
+      "kind": "string"
+     },
+     "interface": {
+      "kind": "string"
+     },
+     "mode": {
+      "kind": "string"
+     },
+     "search": {
+      "kind": "string"
+     }
+    }
+   },
+   "managed_interface": {
+    "kind": "string",
+    "about": "The only interface whose address can be changed."
+   },
+   "managed_interface_present": {
+    "kind": "boolean",
+    "about": "False means that a change is refused."
+   },
+   "pending": {
+    "kind": "object",
+    "about": "A change that waits for its confirmation.",
+    "fields": {
+     "document": {
+      "kind": "object",
+      "fields": {
+       "address": {
+        "kind": "string"
+       },
+       "dns": {
+        "kind": "list",
+        "item": {
+         "kind": "string"
+        }
+       },
+       "gateway": {
+        "kind": "string"
+       },
+       "mode": {
+        "kind": "string"
+       },
+       "prefix": {
+        "kind": "integer"
+       },
+       "search": {
+        "kind": "string"
+       }
+      }
+     },
+     "token": {
+      "kind": "string"
+     },
+     "window_s": {
+      "kind": "integer"
+     }
+    }
+   },
+   "running": {
+    "kind": "object",
+    "about": "What the board is on now.",
+    "fields": {
+     "address": {
+      "kind": "string"
+     },
+     "dns": {
+      "kind": "list",
+      "item": {
+       "kind": "string"
+      }
+     },
+     "gateway": {
+      "kind": "string"
+     },
+     "mode": {
+      "kind": "string"
+     },
+     "prefix": {
+      "kind": "integer"
+     },
+     "search": {
+      "kind": "string"
+     }
+    }
+   }
+  }
+ },
+ "getAddressLimits": {
+  "kind": "object",
+  "fields": {
+   "prefix_max": {
+    "kind": "integer"
+   },
+   "prefix_min": {
+    "kind": "integer"
+   },
+   "window_default_s": {
+    "kind": "integer",
+    "about": "How long the board waits for a confirmation if a request does not say."
+   },
+   "window_max_s": {
+    "kind": "integer"
+   },
+   "window_min_s": {
+    "kind": "integer"
+   }
+  }
+ },
+ "getConfig": {
+  "kind": "object",
+  "fields": {
+   "exported_at": {
+    "kind": "string",
+    "about": "When and from what. Not read back on import; it is what makes a file found on a workstation six months later identifiable."
+   },
+   "exported_from": {
+    "kind": "object",
+    "fields": {
+     "board_serial": {
+      "kind": "string"
+     },
+     "firmware": {
+      "kind": "string"
+     },
+     "hostname": {
+      "kind": "string"
+     }
+    }
+   },
+   "firmware_sources": {
+    "kind": "object",
+    "fields": {
+     "sources": {
+      "kind": "list",
+      "item": {
+       "kind": "object",
+       "about": "`FirmwareSource` in the OpenAPI document. The chrony source is `NtpSource`; both used to be named `Source`, and the document kept only one of them.",
+       "fields": {
+        "enabled": {
+         "kind": "boolean"
+        },
+        "id": {
+         "kind": "string",
+         "about": "Stable identifier, used by the install call. Not the label: renaming a source in the interface must not change what an install refers to."
+        },
+        "kind": {
+         "kind": "string",
+         "about": "Where a source's images come from."
+        },
+        "label": {
+         "kind": "string",
+         "about": "What a human calls it."
+        },
+        "location": {
+         "kind": "string",
+         "about": "`owner/repo` for github, a URL prefix for http, a path for local."
+        }
+       }
+      }
+     }
+    }
+   },
+   "format_version": {
+    "kind": "integer"
+   },
+   "hostname": {
+    "kind": "string"
+   },
+   "nodes": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "id": {
+       "kind": "integer"
+      },
+      "module_name": {
+       "kind": "string"
+      },
+      "name": {
+       "kind": "string"
+      },
+      "uart_baud": {
+       "kind": "integer"
+      }
+     }
+    }
+   },
+   "ntp_servers": {
+    "kind": "list",
+    "item": {
+     "kind": "string"
+    }
+   }
+  }
+ },
+ "getCooling": {
+  "kind": "list",
+  "item": {
+   "kind": "object",
+   "fields": {
+    "device": {
+     "kind": "string"
+    },
+    "max_speed": {
+     "kind": "integer"
+    },
+    "overridden": {
+     "kind": "boolean",
+     "about": "Whether that zone's governor is paused, which is the only condition under which a step written here is a step that holds."
+    },
+    "speed": {
+     "kind": "integer"
+    },
+    "zone": {
+     "kind": "string",
+     "about": "The thermal zone whose governor drives this device, when one binds it."
+    }
+   }
+  }
+ },
+ "getFirmwareAvailable": {
+  "kind": "object",
+  "fields": {
+   "age_seconds": {
+    "kind": "integer",
+    "about": "How old these answers are. A caller that needs to say \"as of a minute ago\" should not have to parse `checked_at` and trust two clocks."
+   },
+   "checked_at": {
+    "kind": "string"
+   },
+   "refreshing": {
+    "kind": "boolean",
+    "about": "These are the previous answers and a refresh is running behind them."
+   },
+   "running": {
+    "kind": "string"
+   },
+   "sources": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "candidates": {
+       "kind": "list",
+       "item": {
+        "kind": "object",
+        "about": "Deserialize as well as Serialize: the same shape is written to /mnt/overlay/firmware-catalog.json and read back at the next boot, so the wire format and the stored format are one format by construction. Every field that is skipped when serialising takes `default`, or a settled catalogue would fail to load the moment it omitted one.",
+        "fields": {
+         "file": {
+          "kind": "string",
+          "about": "For a local candidate, the file it came from."
+         },
+         "prerelease": {
+          "kind": "boolean"
+         },
+         "relation": {
+          "kind": "string",
+          "about": "How a candidate relates to what is running."
+         },
+         "size_bytes": {
+          "kind": "integer"
+         },
+         "trust": {
+          "kind": "string",
+          "about": "How much is known about an image's integrity."
+         },
+         "version": {
+          "kind": "string"
+         }
+        }
+       }
+      },
+      "error": {
+       "kind": "string",
+       "about": "Why this source produced nothing, when it produced nothing for a reason. An empty list with no error means the source genuinely offers nothing; an empty list WITH an error means it could not be read. The page must not collapse those two into \"up to date\"."
+      },
+      "id": {
+       "kind": "string"
+      },
+      "kind": {
+       "kind": "string",
+       "about": "Where a source's images come from."
+      },
+      "label": {
+       "kind": "string"
+      },
+      "location": {
+       "kind": "string"
+      }
+     }
+    }
+   }
+  }
+ },
+ "getFirmwareCheck": {
+  "kind": "object",
+  "about": "The answer the API returns.",
+  "fields": {
+   "checked_at": {
+    "kind": "string",
+    "about": "When this was last resolved, in the board's own idea of the time."
+   },
+   "edge": {
+    "kind": "object",
+    "about": "The edge channel: the newest release including pre-releases.",
+    "fields": {
+     "channel": {
+      "kind": "string"
+     },
+     "repo": {
+      "kind": "string"
+     },
+     "running": {
+      "kind": "string"
+     },
+     "target": {
+      "kind": "string"
+     },
+     "update_available": {
+      "kind": "boolean"
+     }
+    }
+   },
+   "error": {
+    "kind": "string",
+    "about": "Why a channel is missing, when one is. Present WITH a channel too, when only one of the two could be resolved."
+   },
+   "stable": {
+    "kind": "object",
+    "about": "The stable channel: what GitHub marks Latest, pre-releases excluded.",
+    "fields": {
+     "channel": {
+      "kind": "string"
+     },
+     "repo": {
+      "kind": "string"
+     },
+     "running": {
+      "kind": "string"
+     },
+     "target": {
+      "kind": "string"
+     },
+     "update_available": {
+      "kind": "boolean"
+     }
+    }
+   }
+  }
+ },
+ "getFirmwareSlots": {
+  "kind": "object",
+  "about": "The A/B slot state of the board.",
+  "fields": {
+   "last_promotion": {
+    "kind": "object",
+    "about": "The last line the promotion script wrote, when there is a log.",
+    "fields": {
+     "message": {
+      "kind": "string",
+      "about": "Everything the script said after its marker. Not classified into success or failure here, because the vocabulary of that log belongs to the firmware and not to this daemon."
+     },
+     "timestamp": {
+      "kind": "string",
+      "about": "The date the script itself printed, passed through verbatim rather than reformatted: it is the board's own idea of the time, which on a BMC that has just come up may be well before the real one."
+     }
+    }
+   },
+   "nextboot": {
+    "kind": "string",
+    "about": "The raw `nextboot` variable when it is set, so a caller can see what is staged and not merely that something is."
+   },
+   "present": {
+    "kind": "boolean",
+    "about": "Whether the UBI device is there at all. False on a board that boots from something else, and on any kernel without UBI: the rest of the fields are then empty because there is nothing to read, not because something failed."
+   },
+   "promotion_history": {
+    "kind": "object",
+    "about": "How the gate has decided over this board's life. `None` on a board with no log, which is a board that has never taken an OTA update.",
+    "fields": {
+     "attempts": {
+      "kind": "integer",
+      "about": "Boots that ran the gate at all: one per \"tentative boot; checking\" line."
+     },
+     "promoted": {
+      "kind": "integer",
+      "about": "The rest. Derived rather than counted, because the gate has no single line that means \"kept\": it can finish through the metrics check, or by skipping it on a board with no `curl`, or by promoting anyway when there is no volume to fall back to. Deriving covers all three; the one inaccuracy is a board cut mid-gate, whose unfinished attempt counts here. That is rare and errs towards over-reporting success, which is worth saying out loud in the metric's help text."
+     },
+     "rolled_back": {
+      "kind": "integer",
+      "about": "Of those, the ones the gate refused."
+     }
+    }
+   },
+   "rollback": {
+    "kind": "object",
+    "about": "The slot a rollback would land on, when one can be named without guessing.",
+    "fields": {
+     "size_bytes": {
+      "kind": "integer",
+      "about": "`data_bytes` of the volume: how much firmware is in it, not how much space it was given."
+     },
+     "version": {
+      "kind": "string",
+      "about": "Firmware version, and only ever for the running slot. The rollback volume is not mounted -- nothing on this board reads a squashfs that is not the root filesystem -- so its `/etc/os-release` is not reachable, and a version is not guessed from a volume name."
+     },
+     "volume": {
+      "kind": "string",
+      "about": "UBI volume name, as the volume itself spells it."
+     },
+     "volume_id": {
+      "kind": "integer",
+      "about": "Volume id within the UBI device, the `N` of `ubi0_N`."
+     }
+    }
+   },
+   "running": {
+    "kind": "object",
+    "about": "The slot the board booted from, identified by which volume has an attached `ubiblock` device.",
+    "fields": {
+     "size_bytes": {
+      "kind": "integer",
+      "about": "`data_bytes` of the volume: how much firmware is in it, not how much space it was given."
+     },
+     "version": {
+      "kind": "string",
+      "about": "Firmware version, and only ever for the running slot. The rollback volume is not mounted -- nothing on this board reads a squashfs that is not the root filesystem -- so its `/etc/os-release` is not reachable, and a version is not guessed from a volume name."
+     },
+     "volume": {
+      "kind": "string",
+      "about": "UBI volume name, as the volume itself spells it."
+     },
+     "volume_id": {
+      "kind": "integer",
+      "about": "Volume id within the UBI device, the `N` of `ubi0_N`."
+     }
+    }
+   },
+   "staged": {
+    "kind": "object",
+    "about": "Which image is staged, when whatever staged it left a note. `None` means no note was found -- on a board where `update_staged` is true that means the image was staged by something that does not write one, not that nothing is staged.",
+    "fields": {
+     "file": {
+      "kind": "string",
+      "about": "The file it came from, when the stager knew a name but not a tag -- an uploaded image whose filename does not follow the release naming has a file and no version, and saying so beats inventing a version."
+     },
+     "sha256": {
+      "kind": "string",
+      "about": "The checksum the stager verified before writing the volume, so a caller can tell two builds of one tag apart."
+     },
+     "source": {
+      "kind": "string",
+      "about": "What staged it -- `tpi-selfupdate`, `upload`. Useful when a board has a staged image nobody remembers arming."
+     },
+     "staged_at": {
+      "kind": "string",
+      "about": "When it was staged, in the board's own idea of the time."
+     },
+     "version": {
+      "kind": "string",
+      "about": "The release tag, as the stager spelled it: `v2.4.0`."
+     }
+    }
+   },
+   "update_staged": {
+    "kind": "boolean",
+    "about": "Whether an update is staged for the next boot. `null` means the U-Boot environment could not be read at all -- no `fw_printenv` on the board -- which is not the same as \"no update is staged\"."
+   }
+  }
+ },
+ "getFirmwareSources": {
+  "kind": "object",
+  "fields": {
+   "sources": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "about": "`FirmwareSource` in the OpenAPI document. The chrony source is `NtpSource`; both used to be named `Source`, and the document kept only one of them.",
+     "fields": {
+      "enabled": {
+       "kind": "boolean"
+      },
+      "id": {
+       "kind": "string",
+       "about": "Stable identifier, used by the install call. Not the label: renaming a source in the interface must not change what an install refers to."
+      },
+      "kind": {
+       "kind": "string",
+       "about": "Where a source's images come from."
+      },
+      "label": {
+       "kind": "string",
+       "about": "What a human calls it."
+      },
+      "location": {
+       "kind": "string",
+       "about": "`owner/repo` for github, a URL prefix for http, a path for local."
+      }
+     }
+    }
+   }
+  }
+ },
+ "getHealth": {
+  "kind": "object",
+  "about": "The board's own condition.",
+  "fields": {
+   "clock": {
+    "kind": "object",
+    "about": "Whether the board knows what time it is, and how well.",
+    "fields": {
+     "measured_by": {
+      "kind": "string",
+      "about": "How the three fields above were obtained, because it is not a file read like everything else here."
+     },
+     "offset_seconds": {
+      "kind": "number",
+      "about": "System clock minus true time: negative when the board is behind."
+     },
+     "rtc": {
+      "kind": "list",
+      "about": "Every RTC the kernel has. An empty list is a board with none, which is a board whose clock starts at the epoch on every cold boot.",
+      "item": {
+       "kind": "object",
+       "about": "One real-time clock the kernel has.",
+       "fields": {
+        "device": {
+         "kind": "string",
+         "about": "`rtc0`, `rtc1`."
+        },
+        "name": {
+         "kind": "string",
+         "about": "The driver's own name for it. Which of the two has a battery behind it is not something the kernel exposes, so it is not claimed here."
+        }
+       }
+      }
+     },
+     "source": {
+      "kind": "string",
+      "about": "What it is synchronised to, as chrony names it."
+     },
+     "stratum": {
+      "kind": "integer"
+     },
+     "synchronised": {
+      "kind": "boolean",
+      "about": "Whether the system clock is disciplined. `null` when chrony's state could not be read at all."
+     }
+    }
+   },
+   "load": {
+    "kind": "object",
+    "about": "The one-, five- and fifteen-minute load averages.",
+    "fields": {
+     "fifteen_minutes": {
+      "kind": "number"
+     },
+     "five_minutes": {
+      "kind": "number"
+     },
+     "one_minute": {
+      "kind": "number"
+     },
+     "present": {
+      "kind": "boolean",
+      "about": "Whether `/proc/loadavg` could be read."
+     }
+    }
+   },
+   "memory": {
+    "kind": "object",
+    "about": "Memory, in bytes rather than the kibibytes `/proc/meminfo` speaks.",
+    "fields": {
+     "available_bytes": {
+      "kind": "integer",
+      "about": "`MemAvailable`: what a new allocation can actually get, reclaim included. Absent on kernels older than 3.14, which is why it is not derived from the other two."
+     },
+     "free_bytes": {
+      "kind": "integer"
+     },
+     "present": {
+      "kind": "boolean",
+      "about": "Whether `/proc/meminfo` could be read."
+     },
+     "self_resident_bytes": {
+      "kind": "integer",
+      "about": "This daemon's own resident set, from `/proc/self/statm`."
+     },
+     "self_threads": {
+      "kind": "integer",
+      "about": "How many threads this daemon has, from `/proc/self/status`."
+     },
+     "total_bytes": {
+      "kind": "integer"
+     }
+    }
+   },
+   "nand": {
+    "kind": "object",
+    "about": "What is left of the NAND, as UBI counts it.",
+    "fields": {
+     "available_bytes": {
+      "kind": "integer",
+      "about": "`available_eraseblocks` in bytes, for callers that would otherwise multiply the two themselves."
+     },
+     "available_eraseblocks": {
+      "kind": "integer",
+      "about": "Logical eraseblocks not yet handed to a volume. This is the number that says whether the next firmware upgrade has room."
+     },
+     "bad_eraseblocks": {
+      "kind": "integer",
+      "about": "Physical eraseblocks the flash has retired."
+     },
+     "eraseblock_size_bytes": {
+      "kind": "integer"
+     },
+     "present": {
+      "kind": "boolean",
+      "about": "Whether the UBI device is there at all."
+     },
+     "reserved_eraseblocks": {
+      "kind": "integer",
+      "about": "Physical eraseblocks held back to replace bad ones. When this reaches zero the next bad block is a failure rather than a substitution."
+     },
+     "total_eraseblocks": {
+      "kind": "integer",
+      "about": "Logical eraseblocks on the device."
+     }
+    }
+   },
+   "uptime_seconds": {
+    "kind": "number",
+    "about": "Seconds since the BMC booted, as `/proc/uptime` gives it. Not the uptime of any compute module."
+   }
+  }
+ },
+ "getHostname": {
+  "kind": "object",
+  "about": "`GET /api/bmc/hostname` -- live, and after the next boot.",
+  "fields": {
+   "hostname": {
+    "kind": "string",
+    "about": "What `sethostname(2)` currently says. `None` if it cannot be read."
+   },
+   "on_next_boot": {
+    "kind": "string",
+    "about": "What `/etc/hostname` holds. `None` when the file is absent."
+   }
+  }
+ },
+ "getInfo": {
+  "kind": "object",
+  "about": "`GET /api/bmc/info` -- what the Overview page reads.",
+  "fields": {
+   "ip": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "device": {
+       "kind": "string"
+      },
+      "ip": {
+       "kind": "string"
+      },
+      "mac": {
+       "kind": "string"
+      }
+     }
+    }
+   },
+   "storage": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "bytes_free": {
+       "kind": "integer"
+      },
+      "mounted": {
+       "kind": "boolean",
+       "about": "Whether a card is actually mounted at `/mnt/sdcard`. Only the `SD card` entry carries it; the `BMC` entry has no such question and omits it."
+      },
+      "name": {
+       "kind": "string"
+      },
+      "total_bytes": {
+       "kind": "integer"
+      }
+     }
+    }
+   }
+  }
+ },
+ "getNetwork": {
+  "kind": "object",
+  "fields": {
+   "ports": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "about": "One port of the switch. Every field the kernel would not give us is `None` rather than a stand-in value: a port that is down has no speed and no duplex, and saying `0` there would read as a working port running at nothing.",
+     "fields": {
+      "duplex": {
+       "kind": "string",
+       "about": "`full` or `half`. The kernel reports `unknown` for a port with no link, which becomes `None` here."
+      },
+      "kind": {
+       "kind": "string",
+       "about": "What sits on the other side of a switch port."
+      },
+      "link": {
+       "kind": "boolean",
+       "about": "`carrier`: a peer is electrically there and has trained."
+      },
+      "name": {
+       "kind": "string",
+       "about": "Interface name, as the kernel spells it."
+      },
+      "operstate": {
+       "kind": "string",
+       "about": "`operstate`: `up`, `down`, `lowerlayerdown`, `unknown`. Passed through verbatim, because the distinction between `down` (nobody asked for the port) and `lowerlayerdown` (asked for, nothing on the wire) is the whole point of reading it."
+      },
+      "present": {
+       "kind": "boolean",
+       "about": "Whether the kernel has a netdev for this port at all. False means the switch driver did not register it -- on a board where the driver fails to probe, all six read false while the BMC itself stays reachable over its own interface."
+      },
+      "rx_bytes": {
+       "kind": "integer"
+      },
+      "rx_errors": {
+       "kind": "integer"
+      },
+      "speed_mbps": {
+       "kind": "integer",
+       "about": "Megabit per second. The kernel reports `-1` for a port with no link, which becomes `None` here."
+      },
+      "tx_bytes": {
+       "kind": "integer"
+      },
+      "tx_errors": {
+       "kind": "integer"
+      }
+     }
+    }
+   }
+  }
+ },
+ "getNodes": {
+  "kind": "list",
+  "item": {
+   "kind": "object",
+   "fields": {
+    "module_name": {
+     "kind": "string"
+    },
+    "name": {
+     "kind": "string"
+    },
+    "power_on_time": {
+     "kind": "integer"
+    },
+    "uart_baud": {
+     "kind": "integer",
+     "about": "The speed of the node's serial console, in baud. `null` means the default, 115200. One of 300, 600, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 500000, 576000, 921600, 1000000, 1152000, 1500000, 2000000, 2500000 or 3000000; anything else is refused with a 400. Takes effect at once on the open port, without disconnecting the web console, and again at every start of the daemon. Local tools on the BMC read the same console at `/dev/ttyNode1` to `/dev/ttyNode4` and cannot change the speed themselves. Posting `null` for it clears the stored speed and goes back to the default; leaving it out of a request keeps the speed."
+    }
+   }
+  }
+ },
+ "getNtp": {
+  "kind": "object",
+  "about": "`GET /api/bmc/ntp` -- the time sources, and how the clock is doing.",
+  "fields": {
+   "clock": {
+    "kind": "object",
+    "about": "Whether the board knows what time it is, and how well.",
+    "fields": {
+     "measured_by": {
+      "kind": "string",
+      "about": "How the three fields above were obtained, because it is not a file read like everything else here."
+     },
+     "offset_seconds": {
+      "kind": "number",
+      "about": "System clock minus true time: negative when the board is behind."
+     },
+     "rtc": {
+      "kind": "list",
+      "about": "Every RTC the kernel has. An empty list is a board with none, which is a board whose clock starts at the epoch on every cold boot.",
+      "item": {
+       "kind": "object",
+       "about": "One real-time clock the kernel has.",
+       "fields": {
+        "device": {
+         "kind": "string",
+         "about": "`rtc0`, `rtc1`."
+        },
+        "name": {
+         "kind": "string",
+         "about": "The driver's own name for it. Which of the two has a battery behind it is not something the kernel exposes, so it is not claimed here."
+        }
+       }
+      }
+     },
+     "source": {
+      "kind": "string",
+      "about": "What it is synchronised to, as chrony names it."
+     },
+     "stratum": {
+      "kind": "integer"
+     },
+     "synchronised": {
+      "kind": "boolean",
+      "about": "Whether the system clock is disciplined. `null` when chrony's state could not be read at all."
+     }
+    }
+   },
+   "configurable": {
+    "kind": "boolean",
+    "about": "False on an image whose `chrony.conf` predates the `sourcedir` line. Without it a saved list is written and silently never read, so the interface must be able to say the setting does nothing."
+   },
+   "servers": {
+    "kind": "list",
+    "item": {
+     "kind": "string"
+    }
+   },
+   "sources": {
+    "kind": "list",
+    "about": "Every source chrony knows about and what it thinks of each -- the answer to \"why is it not synchronised\", which `clock` alone is not.",
+    "item": {
+     "kind": "object",
+     "about": "One source as chrony sees it, from `chronyc -c sources`.",
+     "fields": {
+      "configured": {
+       "kind": "boolean",
+       "about": "Whether it is one of the servers configured through this daemon."
+      },
+      "kind": {
+       "kind": "string",
+       "about": "`server`, `pool` (a member of one) or `peer`."
+      },
+      "last_rx_seconds": {
+       "kind": "integer",
+       "about": "Seconds since the last answer, or `None` if there never was one."
+      },
+      "name": {
+       "kind": "string",
+       "about": "The address or name chrony uses for it."
+      },
+      "offset_seconds": {
+       "kind": "number",
+       "about": "The last measured offset of this source, in seconds."
+      },
+      "poll_seconds": {
+       "kind": "integer",
+       "about": "Seconds between polls, as 2^n."
+      },
+      "reach": {
+       "kind": "integer",
+       "about": "How many of the last eight polls were answered."
+      },
+      "state": {
+       "kind": "string",
+       "about": "`selected`, `combined`, `excluded`, `unreachable`, `falseticker`, `too_variable` -- chrony's own states, in words."
+      },
+      "stratum": {
+       "kind": "integer"
+      }
+     }
+    }
+   }
+  }
+ },
+ "getOtlp": {
+  "kind": "object",
+  "about": "Log export settings without secrets, and status. See GET /api/bmc/otlp.",
+  "fields": {
+   "ca_certificate": {
+    "kind": "string"
+   },
+   "enabled": {
+    "kind": "boolean",
+    "about": "Records are being exported."
+   },
+   "endpoint": {
+    "kind": "string"
+   },
+   "header_names": {
+    "kind": "list",
+    "item": {
+     "kind": "string"
+    }
+   },
+   "include_kernel": {
+    "kind": "boolean"
+   },
+   "status": {
+    "kind": "object",
+    "about": "Counted since the daemon started.",
+    "fields": {
+     "dropped": {
+      "kind": "integer"
+     },
+     "last_error": {
+      "kind": "string"
+     },
+     "last_success": {
+      "kind": "string"
+     },
+     "queued": {
+      "kind": "integer"
+     },
+     "sent": {
+      "kind": "integer"
+     }
+    }
+   }
+  }
+ },
+ "getPower": {
+  "kind": "list",
+  "item": {
+   "kind": "object",
+   "about": "`GET /api/bmc/power` -- one element, four nodes.",
+   "fields": {
+    "node1": {
+     "kind": "string"
+    },
+    "node2": {
+     "kind": "string"
+    },
+    "node3": {
+     "kind": "string"
+    },
+    "node4": {
+     "kind": "string"
+    }
+   }
+  }
+ },
+ "getSdcard": {
+  "kind": "list",
+  "item": {
+   "kind": "object",
+   "about": "`GET /api/bmc/sdcard` -- bytes, from `statvfs` on the mount point.",
+   "fields": {
+    "free": {
+     "kind": "integer"
+    },
+    "total": {
+     "kind": "integer"
+    },
+    "use": {
+     "kind": "integer",
+     "about": "Named `use`, not `used`. Upstream's spelling, and a Rust keyword, which is why the field is renamed rather than called what it means."
+    }
+   }
+  }
+ },
+ "getSdcardFiles": {
+  "kind": "list",
+  "item": {
+   "kind": "object",
+   "about": "One entry in the listing.",
+   "fields": {
+    "directory": {
+     "kind": "boolean",
+     "about": "`true` for a directory, so a client can render a tree without a second request per row."
+    },
+    "flashable": {
+     "kind": "boolean",
+     "about": "Whether this could be written to a compute module."
+    },
+    "modified": {
+     "kind": "integer",
+     "about": "Seconds since the epoch, or `None` where the filesystem will not say."
+    },
+    "name": {
+     "kind": "string"
+    },
+    "path": {
+     "kind": "string",
+     "about": "Path relative to the card's root, which is also what a later request sends back. Never absolute: the root is the daemon's to decide."
+    },
+    "reason": {
+     "kind": "string",
+     "about": "Why not, when it is not. Present ONLY alongside `flashable: false`."
+    },
+    "size": {
+     "kind": "integer",
+     "about": "Bytes. Meaningless for a directory and reported as 0 rather than omitted, because an absent field and a zero are the same thing to most clients and only one of them is true."
+    }
+   }
+  }
+ },
+ "getSshKeys": {
+  "kind": "object",
+  "fields": {
+   "keys": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "bits": {
+       "kind": "integer"
+      },
+      "cert_authority": {
+       "kind": "boolean",
+       "about": "One option is `cert-authority`: what this key signed logs in."
+      },
+      "comment": {
+       "kind": "string"
+      },
+      "fingerprint": {
+       "kind": "string",
+       "about": "As `ssh-keygen -lf` prints it."
+      },
+      "options": {
+       "kind": "boolean",
+       "about": "The line starts with options such as `from=`."
+      },
+      "type": {
+       "kind": "string"
+      }
+     }
+    }
+   },
+   "unreadable_lines": {
+    "kind": "list",
+    "about": "Line numbers; the first line is 1.",
+    "item": {
+     "kind": "integer"
+    }
+   }
+  }
+ },
+ "getStorage": {
+  "kind": "object",
+  "about": "Whether the board keeps its settings. See GET /api/bmc/storage.",
+  "fields": {
+   "backing": {
+    "kind": "string"
+   },
+   "detail": {
+    "kind": "string",
+    "about": "Free text recorded with the reason by firmware 2.46.0 and later."
+   },
+   "reason": {
+    "kind": "string",
+    "about": "Only when `state` is `temporary`."
+   },
+   "repair_blocker": {
+    "kind": "string",
+    "about": "One sentence on why repair is not offered; null when it is."
+   },
+   "repairable": {
+    "kind": "boolean"
+   },
+   "state": {
+    "kind": "string"
+   }
+  }
+ },
+ "getSwitch": {
+  "kind": "object",
+  "fields": {
+   "confirmed": {
+    "kind": "object",
+    "about": "What a reboot comes back to.",
+    "fields": {
+     "link_speeds": {
+      "kind": "map",
+      "about": "Advertise only this copper speed. Missing ports advertise all supported speeds.",
+      "item": {
+       "kind": "integer"
+      }
+     },
+     "names": {
+      "kind": "map",
+      "about": "What the operator calls each VLAN. A word beside a number, so that a layout is still legible to whoever opens this board next year.",
+      "item": {
+       "kind": "string"
+      }
+     },
+     "ports": {
+      "kind": "map",
+      "item": {
+       "kind": "object",
+       "about": "One port's membership.",
+       "fields": {
+        "tagged": {
+         "kind": "list",
+         "item": {
+          "kind": "integer"
+         }
+        },
+        "untagged": {
+         "kind": "integer",
+         "about": "`None` means the port is in no VLAN at all, which is how a disabled uplink is expressed. It is allowed: a port carrying nothing cannot strand anyone."
+        }
+       }
+      }
+     },
+     "second_uplink": {
+      "kind": "string",
+      "about": "How ge0/ge1 relate: STP redundancy, second cable off, or a bond0 using LACP or active-backup."
+     },
+     "stp": {
+      "kind": "boolean"
+     },
+     "vlan_filtering": {
+      "kind": "boolean",
+      "about": "False is `Flat`: the switch forwards without looking at VLANs and the port table below is inert. Kept in the document rather than implied by the table because \"no VLANs\" and \"everything in one VLAN\" are different things to the hardware, and only one of them is what a board ships as."
+     }
+    }
+   },
+   "default_window_s": {
+    "kind": "integer"
+   },
+   "last_revert": {
+    "kind": "object",
+    "about": "The last change that was put back.",
+    "fields": {
+     "document": {
+      "kind": "object",
+      "about": "The whole switch, as one object.",
+      "fields": {
+       "link_speeds": {
+        "kind": "map",
+        "about": "Advertise only this copper speed. Missing ports advertise all supported speeds.",
+        "item": {
+         "kind": "integer"
+        }
+       },
+       "names": {
+        "kind": "map",
+        "about": "What the operator calls each VLAN. A word beside a number, so that a layout is still legible to whoever opens this board next year.",
+        "item": {
+         "kind": "string"
+        }
+       },
+       "ports": {
+        "kind": "map",
+        "item": {
+         "kind": "object",
+         "about": "One port's membership.",
+         "fields": {
+          "tagged": {
+           "kind": "list",
+           "item": {
+            "kind": "integer"
+           }
+          },
+          "untagged": {
+           "kind": "integer",
+           "about": "`None` means the port is in no VLAN at all, which is how a disabled uplink is expressed. It is allowed: a port carrying nothing cannot strand anyone."
+          }
+         }
+        }
+       },
+       "second_uplink": {
+        "kind": "string",
+        "about": "How ge0/ge1 relate: STP redundancy, second cable off, or a bond0 using LACP or active-backup."
+       },
+       "stp": {
+        "kind": "boolean"
+       },
+       "vlan_filtering": {
+        "kind": "boolean",
+        "about": "False is `Flat`: the switch forwards without looking at VLANs and the port table below is inert. Kept in the document rather than implied by the table because \"no VLANs\" and \"everything in one VLAN\" are different things to the hardware, and only one of them is what a board ships as."
+       }
+      }
+     },
+     "reason": {
+      "kind": "string",
+      "about": "not_confirmed or requested."
+     }
+    }
+   },
+   "link_speed_settings": {
+    "kind": "boolean",
+    "about": "Whether link_speeds can be set on this board."
+   },
+   "pending": {
+    "kind": "object",
+    "about": "A change that waits for its confirmation.",
+    "fields": {
+     "document": {
+      "kind": "object",
+      "about": "The whole switch, as one object.",
+      "fields": {
+       "link_speeds": {
+        "kind": "map",
+        "about": "Advertise only this copper speed. Missing ports advertise all supported speeds.",
+        "item": {
+         "kind": "integer"
+        }
+       },
+       "names": {
+        "kind": "map",
+        "about": "What the operator calls each VLAN. A word beside a number, so that a layout is still legible to whoever opens this board next year.",
+        "item": {
+         "kind": "string"
+        }
+       },
+       "ports": {
+        "kind": "map",
+        "item": {
+         "kind": "object",
+         "about": "One port's membership.",
+         "fields": {
+          "tagged": {
+           "kind": "list",
+           "item": {
+            "kind": "integer"
+           }
+          },
+          "untagged": {
+           "kind": "integer",
+           "about": "`None` means the port is in no VLAN at all, which is how a disabled uplink is expressed. It is allowed: a port carrying nothing cannot strand anyone."
+          }
+         }
+        }
+       },
+       "second_uplink": {
+        "kind": "string",
+        "about": "How ge0/ge1 relate: STP redundancy, second cable off, or a bond0 using LACP or active-backup."
+       },
+       "stp": {
+        "kind": "boolean"
+       },
+       "vlan_filtering": {
+        "kind": "boolean",
+        "about": "False is `Flat`: the switch forwards without looking at VLANs and the port table below is inert. Kept in the document rather than implied by the table because \"no VLANs\" and \"everything in one VLAN\" are different things to the hardware, and only one of them is what a board ships as."
+       }
+      }
+     },
+     "token": {
+      "kind": "string"
+     },
+     "window_s": {
+      "kind": "integer"
+     }
+    }
+   },
+   "running": {
+    "kind": "object",
+    "about": "What the switch does now.",
+    "fields": {
+     "link_speeds": {
+      "kind": "map",
+      "about": "Advertise only this copper speed. Missing ports advertise all supported speeds.",
+      "item": {
+       "kind": "integer"
+      }
+     },
+     "names": {
+      "kind": "map",
+      "about": "What the operator calls each VLAN. A word beside a number, so that a layout is still legible to whoever opens this board next year.",
+      "item": {
+       "kind": "string"
+      }
+     },
+     "ports": {
+      "kind": "map",
+      "item": {
+       "kind": "object",
+       "about": "One port's membership.",
+       "fields": {
+        "tagged": {
+         "kind": "list",
+         "item": {
+          "kind": "integer"
+         }
+        },
+        "untagged": {
+         "kind": "integer",
+         "about": "`None` means the port is in no VLAN at all, which is how a disabled uplink is expressed. It is allowed: a port carrying nothing cannot strand anyone."
+        }
+       }
+      }
+     },
+     "second_uplink": {
+      "kind": "string",
+      "about": "How ge0/ge1 relate: STP redundancy, second cable off, or a bond0 using LACP or active-backup."
+     },
+     "stp": {
+      "kind": "boolean"
+     },
+     "vlan_filtering": {
+      "kind": "boolean",
+      "about": "False is `Flat`: the switch forwards without looking at VLANs and the port table below is inert. Kept in the document rather than implied by the table because \"no VLANs\" and \"everything in one VLAN\" are different things to the hardware, and only one of them is what a board ships as."
+     }
+    }
+   }
+  }
+ },
+ "getSwitchMacs": {
+  "kind": "object",
+  "fields": {
+   "entries": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "mac": {
+       "kind": "string"
+      },
+      "port": {
+       "kind": "string"
+      },
+      "vlan": {
+       "kind": "integer"
+      }
+     }
+    }
+   },
+   "truncated": {
+    "kind": "boolean",
+    "about": "There are more than the 512 that are listed."
+   }
+  }
+ },
+ "getSwitchMetrics": {
+  "kind": "json"
+ },
+ "getSwitchPresets": {
+  "kind": "json"
+ },
+ "getSwitchQos": {
+  "kind": "object",
+  "fields": {
+   "id": {
+    "kind": "string"
+   },
+   "pending": {
+    "kind": "boolean"
+   },
+   "ports": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "egress": {
+       "kind": "integer",
+       "about": "kbit/s out of the switch, 0 for no limit."
+      },
+      "ingress": {
+       "kind": "integer",
+       "about": "kbit/s into the switch, 0 for no limit."
+      },
+      "name": {
+       "kind": "string"
+      },
+      "priority": {
+       "kind": "integer"
+      }
+     }
+    }
+   },
+   "seconds": {
+    "kind": "integer"
+   },
+   "supported": {
+    "kind": "boolean"
+   }
+  }
+ },
+ "getThermal": {
+  "kind": "object",
+  "about": "Everything `/sys/class/thermal` has to say.",
+  "fields": {
+   "cooling": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "about": "One cooling device: something the thermal framework can turn up, in whole steps, to cool a zone. On this board that is the fan.",
+     "fields": {
+      "cur_state": {
+       "kind": "integer",
+       "about": "Which step the device is on right now. Steps are an index, not a percentage and not an RPM: `4` of `6` is the fifth of seven settings."
+      },
+      "levels": {
+       "kind": "list",
+       "about": "What each step does, indexed by step: `levels[cur_state]` is the PWM duty the fan is being driven at, out of the 255 the pwm-fan binding counts in. Read out of the board's own device tree, so it is a fact about this board and not a table copied into a client. `None` on a board that does not describe one, which is not the same as a fan that runs flat out -- see [`cooling_levels`].",
+       "item": {
+        "kind": "integer"
+       }
+      },
+      "max_level": {
+       "kind": "integer",
+       "about": "The duty at `max_state`, which is the last entry of `levels`: the denominator for turning a step into a percentage. 254 here, not 255 -- this board's top step is not quite full duty, and saying 255 would be inventing the difference."
+      },
+      "max_state": {
+       "kind": "integer",
+       "about": "The highest step it has."
+      },
+      "name": {
+       "kind": "string",
+       "about": "The device's `type`, as the driver spells it: `pwm-fan`. Falls back to the directory name."
+      },
+      "present": {
+       "kind": "boolean",
+       "about": "Whether both states were read."
+      }
+     }
+    }
+   },
+   "sensors": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "about": "One thermal zone: a sensor the kernel can read a temperature from.",
+     "fields": {
+      "name": {
+       "kind": "string",
+       "about": "The zone's `type`, which is the name its driver registered -- ours is `bmc-thermal`, from the device tree node. Falls back to the directory name if the kernel will not answer, so a sensor is never nameless."
+      },
+      "present": {
+       "kind": "boolean",
+       "about": "Whether a temperature was actually read. False is \"the zone exists and the kernel would not tell us\", which is not the same as a reading of zero, and not the same as the zone not existing -- a zone that does not exist is not in the list at all."
+      },
+      "temperature_c": {
+       "kind": "number",
+       "about": "Degrees Celsius to one decimal, converted from the millidegrees sysfs reports. `None` when the zone is there but would not give a reading."
+      },
+      "trips": {
+       "kind": "list",
+       "about": "The zone's trip points, in the order the kernel numbers them.",
+       "item": {
+        "kind": "object",
+        "about": "One trip point: a temperature and what crossing it means.",
+        "fields": {
+         "index": {
+          "kind": "integer",
+          "about": "The kernel's index for it, which is also its order."
+         },
+         "kind": {
+          "kind": "string",
+          "about": "`active` drives a cooling device; `hot` and `critical` are the kernel's own escalations. Passed through as the kernel spells it rather than mapped, because a client that meets an unfamiliar type should show it, not swallow it."
+         },
+         "temperature_c": {
+          "kind": "number"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "getTlsAcme": {
+  "kind": "object",
+  "about": "ACME settings without secrets, and state. See GET /api/bmc/tls/acme. To know how a PUT or a renew ended: keep `requested` of its answer, then read until `finished` is at least that number; `last_error` is then null for success, unless `enabled` is false: ACME was turned off first. If `requested` is lower than your number, the daemon was restarted. While the clock is not synchronised the request stays unfinished, with `waiting_for_clock` true.",
+  "fields": {
+   "ca_bundle": {
+    "kind": "string"
+   },
+   "directory_url": {
+    "kind": "string"
+   },
+   "eab_key_id": {
+    "kind": "string",
+    "about": "Which EAB key is stored."
+   },
+   "enabled": {
+    "kind": "boolean"
+   },
+   "finished": {
+    "kind": "integer",
+    "about": "The highest `requested` whose attempt has ended, with success or failure."
+   },
+   "last_attempt": {
+    "kind": "string"
+   },
+   "last_error": {
+    "kind": "string"
+   },
+   "last_success": {
+    "kind": "string"
+   },
+   "names": {
+    "kind": "list",
+    "about": "As set. Empty: the board's host name.",
+    "item": {
+     "kind": "string"
+    }
+   },
+   "next_attempt": {
+    "kind": "string"
+   },
+   "requested": {
+    "kind": "integer",
+    "about": "Goes up by one with every PUT and every accepted renew since the daemon started."
+   },
+   "running": {
+    "kind": "boolean",
+    "about": "An attempt is under way."
+   },
+   "waiting_for_clock": {
+    "kind": "boolean",
+    "about": "Nothing is asked of the CA until the clock is synchronised."
+   }
+  }
+ },
+ "getTlsCertificate": {
+  "kind": "object",
+  "about": "The certificate this listener serves. See GET /api/bmc/tls/certificate.",
+  "fields": {
+   "chain_length": {
+    "kind": "integer",
+    "about": "Intermediates sent with the leaf."
+   },
+   "fingerprint": {
+    "kind": "string",
+    "about": "SHA-256 over the DER, colon-separated."
+   },
+   "issuer": {
+    "kind": "string"
+   },
+   "key": {
+    "kind": "string",
+    "about": "ecdsa-p384, rsa-2048, ed25519. Null when it cannot be described."
+   },
+   "names": {
+    "kind": "list",
+    "about": "Every name and address the certificate asserts.",
+    "item": {
+     "kind": "string"
+    }
+   },
+   "not_after": {
+    "kind": "string"
+   },
+   "not_before": {
+    "kind": "string"
+   },
+   "source": {
+    "kind": "string",
+    "about": "Who issued it for the board. The board renews its own and ACME's."
+   },
+   "subject": {
+    "kind": "string"
+   }
+  }
+ },
+ "getTransferStatus": {
+  "kind": "json"
+ },
+ "getUsb": {
+  "kind": "list",
+  "item": {
+   "kind": "object",
+   "about": "`GET /api/bmc/usb` -- which node holds the bus, in which mode.",
+   "fields": {
+    "bus_type": {
+     "kind": "string",
+     "about": "What the hardware is: which of the board's USB controllers is in play."
+    },
+    "mode": {
+     "kind": "string",
+     "about": "`Host`, `Device` or `Flash`."
+    },
+    "node": {
+     "kind": "string",
+     "about": "The node, as a display string such as `Node 1`."
+    },
+    "route": {
+     "kind": "string",
+     "about": "Where the bus is routed: the alternative port, the BMC, or a node."
+    }
+   }
+  }
+ },
+ "getUsbNode1": {
+  "kind": "object",
+  "fields": {
+   "response": {
+    "kind": "list",
+    "item": {
+     "kind": "object",
+     "fields": {
+      "result": {
+       "kind": "boolean"
+      }
+     }
+    }
+   }
+  }
+ }
+}

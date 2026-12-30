@@ -1,16 +1,26 @@
+// Command terraform-provider-turingpi is a Terraform provider for the Turing Pi 2.
 package main
 
 import (
-	"github.com/freed-dev-llc/turingpi-terraform-provider/provider"
+	"context"
+	"flag"
+	"log"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/plugin"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+
+	"github.com/freed-dev-llc/turingpi-terraform-provider/provider"
 )
 
+var version = "dev" // the release sets it
+
 func main() {
-	plugin.Serve(&plugin.ServeOpts{
-		ProviderFunc: func() *schema.Provider {
-			return provider.Provider()
-		},
+	debug := flag.Bool("debug", false, "run so that a debugger such as delve can attach")
+	flag.Parse()
+	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{
+		Address: "registry.terraform.io/freed-dev-llc/turingpi",
+		Debug:   *debug,
 	})
+	if err != nil {
+		log.Fatal(err)
+	}
 }

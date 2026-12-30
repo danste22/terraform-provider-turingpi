@@ -2,7 +2,7 @@ terraform {
   required_providers {
     turingpi = {
       source  = "freed-dev-llc/turingpi"
-      version = "~> 2.0.0"
+      version = "~> 2.0"
     }
   }
 }
@@ -10,24 +10,21 @@ terraform {
 provider "turingpi" {}
 
 variable "firmware_url" {
-  description = "HTTPS URL the BMC will pull the firmware image from"
+  description = "The https URL that the board downloads the image from."
   type        = string
 }
 
-# Flash firmware to node 1 (recommended path — BMC pulls from URL).
-# Note: Changing node or firmware_url will recreate the resource.
-resource "turingpi_flash" "node1" {
-  node         = 1
-  firmware_url = var.firmware_url
+variable "sha256" {
+  description = "The SHA-256 of the image."
+  type        = string
+  default     = null
 }
 
-# Flash same firmware to node 2
-resource "turingpi_flash" "node2" {
-  node         = 2
-  firmware_url = var.firmware_url
-}
+# Another node, image or checksum writes the node again.
+resource "turingpi_flash" "node" {
+  for_each = toset(["1", "2"])
 
-# Legacy alternative: firmware_file (streaming upload) is deprecated and known
-# to return "Done" without actually flashing eMMC on current BMC firmware.
-# See docs/resources/flash.md. Use firmware_url unless you have a specific
-# reason and have verified the result.
+  node         = tonumber(each.key)
+  firmware_url = var.firmware_url
+  sha256       = var.sha256
+}

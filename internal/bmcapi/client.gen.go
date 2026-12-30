@@ -88,19 +88,11 @@ const (
 	ActiveBackup SecondUplink3 = "active-backup"
 )
 
-// Defines values for SourceKind0.
+// Defines values for SourceKind.
 const (
-	Github SourceKind0 = "github"
-)
-
-// Defines values for SourceKind1.
-const (
-	Http SourceKind1 = "http"
-)
-
-// Defines values for SourceKind2.
-const (
-	Local SourceKind2 = "local"
+	Github SourceKind = "github"
+	Http   SourceKind = "http"
+	Local  SourceKind = "local"
 )
 
 // Defines values for StorageStatusBacking.
@@ -292,13 +284,71 @@ type AddressDocument struct {
 // AddressDocumentMode defines model for AddressDocument.Mode.
 type AddressDocumentMode string
 
+// AddressLimits defines model for AddressLimits.
+type AddressLimits struct {
+	PrefixMax int `json:"prefix_max"`
+	PrefixMin int `json:"prefix_min"`
+
+	// WindowDefaultS How long the board waits for a confirmation if a request does not say.
+	WindowDefaultS int `json:"window_default_s"`
+	WindowMaxS     int `json:"window_max_s"`
+	WindowMinS     int `json:"window_min_s"`
+}
+
 // AddressView defines model for AddressView.
 type AddressView struct {
+	// Configured What a reboot comes back to.
+	Configured     *AddressDocument `json:"configured"`
+	DefaultWindowS *int             `json:"default_window_s,omitempty"`
+
+	// File Who wrote /etc/network/interfaces: bmcd, hand_edited or unreadable.
+	File *string `json:"file,omitempty"`
+
+	// FileBackup Where the copy of a hand-written file is.
+	FileBackup *string `json:"file_backup"`
+
+	// Interfaces Every interface that is up and has an IPv4 address.
+	Interfaces *[]struct {
+		Addresses    *[]string `json:"addresses,omitempty"`
+		DefaultRoute *bool     `json:"default_route,omitempty"`
+		Mac          *string   `json:"mac,omitempty"`
+		Name         *string   `json:"name,omitempty"`
+	} `json:"interfaces,omitempty"`
+
+	// LastRevert The last change that was put back.
+	LastRevert *struct {
+		Detail   *string          `json:"detail,omitempty"`
+		Document *AddressDocument `json:"document,omitempty"`
+
+		// Reason not_confirmed, requested or apply_failed.
+		Reason *string `json:"reason,omitempty"`
+	} `json:"last_revert"`
+
+	// Live What the primary interface has, read now.
+	Live *struct {
+		// Address With the prefix, for example 192.0.2.10/24.
+		Address   *string   `json:"address"`
+		Dns       *[]string `json:"dns,omitempty"`
+		Gateway   *string   `json:"gateway"`
+		Interface *string   `json:"interface"`
+		Mode      *string   `json:"mode,omitempty"`
+		Search    *string   `json:"search"`
+	} `json:"live,omitempty"`
+
+	// ManagedInterface The only interface whose address can be changed.
+	ManagedInterface *string `json:"managed_interface,omitempty"`
+
+	// ManagedInterfacePresent False means that a change is refused.
+	ManagedInterfacePresent *bool `json:"managed_interface_present,omitempty"`
+
+	// Pending A change that waits for its confirmation.
 	Pending *struct {
 		Document AddressDocument `json:"document"`
 		Token    string          `json:"token"`
 		WindowS  *int            `json:"window_s,omitempty"`
 	} `json:"pending"`
+
+	// Running What the board is on now.
 	Running AddressDocument `json:"running"`
 }
 
@@ -985,20 +1035,7 @@ type SourceCatalog struct {
 }
 
 // SourceKind Where a source's images come from.
-type SourceKind struct {
-	union json.RawMessage
-}
-
-// SourceKind0 A GitHub repository, `owner/repo`. Checksums are published and checked.
-type SourceKind0 string
-
-// SourceKind1 An HTTP directory of `<prefix>/<version>/<image>.tpu`. Checksums are
-// used when the publisher ships them; upstream's does not.
-type SourceKind1 string
-
-// SourceKind2 A directory on the SD card. This is also where uploads land, so an
-// uploaded image becomes a candidate like any other.
-type SourceKind2 string
+type SourceKind string
 
 // Sources defines model for Sources.
 type Sources struct {
@@ -1148,6 +1185,18 @@ type SwitchDocument struct {
 	VlanFiltering bool `json:"vlan_filtering"`
 }
 
+// SwitchMacs defines model for SwitchMacs.
+type SwitchMacs struct {
+	Entries []struct {
+		Mac  string `json:"mac"`
+		Port string `json:"port"`
+		Vlan *int   `json:"vlan"`
+	} `json:"entries"`
+
+	// Truncated There are more than the 512 that are listed.
+	Truncated bool `json:"truncated"`
+}
+
 // SwitchPending defines model for SwitchPending.
 type SwitchPending struct {
 	Token string `json:"token"`
@@ -1238,11 +1287,39 @@ type SwitchPreset2Preset string
 
 // SwitchView defines model for SwitchView.
 type SwitchView struct {
-	// Running The whole switch, as one object.
-	//
-	// Deserialised by hand, below, so that a missing `second_uplink` means the
-	// same thing wherever the document comes from: see [`SwitchDocument`]'s
-	// `Deserialize`.
+	// Confirmed What a reboot comes back to.
+	Confirmed      *SwitchDocument `json:"confirmed"`
+	DefaultWindowS *int            `json:"default_window_s,omitempty"`
+
+	// LastRevert The last change that was put back.
+	LastRevert *struct {
+		// Document The whole switch, as one object.
+		//
+		// Deserialised by hand, below, so that a missing `second_uplink` means the
+		// same thing wherever the document comes from: see [`SwitchDocument`]'s
+		// `Deserialize`.
+		Document *SwitchDocument `json:"document,omitempty"`
+
+		// Reason not_confirmed or requested.
+		Reason *string `json:"reason,omitempty"`
+	} `json:"last_revert"`
+
+	// LinkSpeedSettings Whether link_speeds can be set on this board.
+	LinkSpeedSettings *bool `json:"link_speed_settings,omitempty"`
+
+	// Pending A change that waits for its confirmation.
+	Pending *struct {
+		// Document The whole switch, as one object.
+		//
+		// Deserialised by hand, below, so that a missing `second_uplink` means the
+		// same thing wherever the document comes from: see [`SwitchDocument`]'s
+		// `Deserialize`.
+		Document SwitchDocument `json:"document"`
+		Token    string         `json:"token"`
+		WindowS  *int           `json:"window_s,omitempty"`
+	} `json:"pending"`
+
+	// Running What the switch does now.
 	Running SwitchDocument `json:"running"`
 }
 
@@ -4192,111 +4269,6 @@ func (t SecondUplink) MarshalJSON() ([]byte, error) {
 }
 
 func (t *SecondUplink) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsSourceKind0 returns the union data inside the SourceKind as a SourceKind0
-func (t SourceKind) AsSourceKind0() (SourceKind0, error) {
-	var body SourceKind0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSourceKind0 overwrites any union data inside the SourceKind as the provided SourceKind0
-func (t *SourceKind) FromSourceKind0(v SourceKind0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSourceKind0 performs a merge with any union data inside the SourceKind, using the provided SourceKind0
-func (t *SourceKind) MergeSourceKind0(v SourceKind0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSourceKind1 returns the union data inside the SourceKind as a SourceKind1
-func (t SourceKind) AsSourceKind1() (SourceKind1, error) {
-	var body SourceKind1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSourceKind1 overwrites any union data inside the SourceKind as the provided SourceKind1
-func (t *SourceKind) FromSourceKind1(v SourceKind1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSourceKind1 performs a merge with any union data inside the SourceKind, using the provided SourceKind1
-func (t *SourceKind) MergeSourceKind1(v SourceKind1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSourceKind2 returns the union data inside the SourceKind as a SourceKind2
-func (t SourceKind) AsSourceKind2() (SourceKind2, error) {
-	var body SourceKind2
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSourceKind2 overwrites any union data inside the SourceKind as the provided SourceKind2
-func (t *SourceKind) FromSourceKind2(v SourceKind2) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSourceKind2 performs a merge with any union data inside the SourceKind, using the provided SourceKind2
-func (t *SourceKind) MergeSourceKind2(v SourceKind2) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// The text is taken as a string.
-func (t *SourceKind) UnmarshalText(text []byte) error {
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *SourceKind) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t SourceKind) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *SourceKind) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -13420,12 +13392,19 @@ func (r ConfirmAddressResponse) StatusCode() int {
 type GetAddressLimitsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AddressLimits
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *struct {
 		Response *[]struct {
 			Result *string `json:"result,omitempty"`
 		} `json:"response,omitempty"`
 	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAddressLimitsResponse) GetJSON200() *AddressLimits {
+	return r.JSON200
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
@@ -13724,12 +13703,19 @@ func (r ConfirmSwitchResponse) StatusCode() int {
 type GetSwitchMacsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SwitchMacs
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *struct {
 		Response *[]struct {
 			Result *string `json:"result,omitempty"`
 		} `json:"response,omitempty"`
 	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSwitchMacsResponse) GetJSON200() *SwitchMacs {
+	return r.JSON200
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
@@ -18687,8 +18673,12 @@ func ParseGetAddressLimitsResponse(rsp *http.Response) (*GetAddressLimitsRespons
 	}
 
 	switch {
-	case rsp.StatusCode == 200:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AddressLimits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest struct {
@@ -18929,8 +18919,12 @@ func ParseGetSwitchMacsResponse(rsp *http.Response) (*GetSwitchMacsResponse, err
 	}
 
 	switch {
-	case rsp.StatusCode == 200:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SwitchMacs
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case rsp.StatusCode == 503:
 		break // No content-type

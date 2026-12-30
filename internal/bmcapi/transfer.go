@@ -45,7 +45,7 @@ func (b *Board) transfer(ctx context.Context, started answer, err error, upload 
 		err = Done(started, err)
 	} else {
 		var handle *TransferHandle
-		if handle, err = fromText[TransferHandle](started, err); err == nil {
+		if handle, err = Decode[TransferHandle](started, err); err == nil {
 			err = b.upload(ctx, handle.Handle, upload)
 		}
 	}
@@ -118,5 +118,5 @@ func (b *Board) transferStatus(ctx context.Context) (*TransferStatus, error) {
 	if string(bytes.TrimSpace(resp.GetBody())) == `"Ready"` {
 		return nil, errNoTransfer
 	}
-	return fromText[TransferStatus](resp, nil)
+	return Decode[TransferStatus](resp, nil)
 }

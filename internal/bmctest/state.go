@@ -71,15 +71,19 @@ func defaults() map[string]any {
 			"running": "v2.60.0", "target": "v2.61.0", "update_available": true}},
 		"getTlsCertificate": JSON{"source": "self-signed", "subject": "CN=turingpi", "issuer": "CN=turingpi", "names": []string{"turingpi"},
 			"not_before": when, "not_after": "2036-12-01T10:00:00Z", "fingerprint": "00:11:22", "chain_length": 1, "key": "ECDSA P-256"},
-		"getTlsAcme":        acmeOff(),
-		"getOtlp":           otlpOff(),
-		"getAddress":        JSON{"running": JSON{"mode": "dhcp"}, "pending": nil},
-		"getAddressLimits":  JSON{"prefix_min": 8, "prefix_max": 30, "window_default_s": 30, "window_min_s": 10, "window_max_s": 300},
-		"getNetwork":        JSON{"ports": plugs},
-		"getSwitch":         JSON{"running": JSON{"vlan_filtering": false, "stp": true, "second_uplink": "redundant", "ports": ports}},
-		"getSwitchPresets":  []JSON{{"name": "flat", "preset": JSON{"preset": "flat"}, "document": JSON{}, "warnings": []string{}}},
+		"getTlsAcme": acmeOff(),
+		"getOtlp":    otlpOff(),
+		"getAddress": JSON{"running": JSON{"mode": "dhcp"}, "configured": JSON{"mode": "dhcp"}, "file": "bmcd", "file_backup": nil,
+			"live":              JSON{"mode": "dhcp", "address": "192.0.2.10/24", "interface": "br0", "gateway": "192.0.2.1", "dns": []string{"192.0.2.1"}, "search": nil},
+			"interfaces":        []JSON{{"name": "br0", "addresses": []string{"192.0.2.10/24"}, "mac": "02:00:00:00:00:01", "default_route": true}},
+			"managed_interface": "br0", "managed_interface_present": true, "pending": nil, "last_revert": nil, "default_window_s": 30},
+		"getAddressLimits": JSON{"prefix_min": 8, "prefix_max": 30, "window_default_s": 30, "window_min_s": 10, "window_max_s": 300},
+		"getNetwork":       JSON{"ports": plugs},
+		"getSwitch": JSON{"running": JSON{"vlan_filtering": false, "stp": true, "second_uplink": "redundant", "ports": ports},
+			"confirmed": nil, "pending": nil, "last_revert": nil, "default_window_s": 30, "link_speed_settings": true},
+		"getSwitchPresets":  JSON{"limits": JSON{"vid_min": 1, "vid_max": 4094}, "presets": []JSON{{"name": "flat", "preset": JSON{"preset": "flat"}}}},
 		"getSwitchMetrics":  JSON{"ports": JSON{"node1": JSON{"rx_bytes": 1, "tx_bytes": 2}}},
-		"getSwitchMacs":     JSON{"entries": []JSON{{"port": "ge0", "mac": "02:00:00:00:00:02"}}, "truncated": false},
+		"getSwitchMacs":     JSON{"entries": []JSON{{"port": "ge0", "mac": "02:00:00:00:00:02", "vlan": 1}}, "truncated": false},
 		"getSwitchQos":      JSON{"supported": true, "ports": qos, "pending": false, "seconds": 0, "id": ""},
 		"getTransferStatus": "Ready",
 		"getConfig":         nil, // put together from the others, see answer
@@ -377,6 +381,9 @@ var changes = map[string]func(*Board, Request) *Answer{
 			return Refuse(http.StatusGone, "no such change is waiting")
 		}
 		view["running"], view["pending"] = pending["document"], nil
+		if b.Both {
+			b.Address = ""
+		}
 		return ok(nil)
 	},
 	"revertAddress": func(b *Board, _ Request) *Answer {
@@ -398,7 +405,7 @@ var changes = map[string]func(*Board, Request) *Answer{
 		if b.next == nil || r.Body["token"] != "switch-1" {
 			return Refuse(http.StatusGone, "no such change is waiting")
 		}
-		b.Object("getSwitch")["running"], b.next = b.next, nil
+		b.Object("getSwitch")["running"], b.Object("getSwitch")["confirmed"], b.next = b.next, b.next, nil
 		return ok(nil)
 	},
 	"revertSwitch": func(b *Board, _ Request) *Answer { b.next = nil; return ok(nil) },

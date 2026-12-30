@@ -1,40 +1,23 @@
 # Examples
 
-This directory contains example Terraform configurations for the Turing Pi provider.
+| Directory | What it does |
+|-----------|--------------|
+| [basic](./basic) | Switches two nodes on |
+| [flash-firmware](./flash-firmware) | Writes an image to two nodes. Everything on their storage is lost. |
+| [full-provisioning](./full-provisioning) | Writes an image, sets the power of all nodes and reads the console |
+| [board-settings](./board-settings) | Name, time servers, fan and health of the board |
 
-## Prerequisites
-
-1. Install the provider to your local Terraform plugins directory
-2. Set environment variables for authentication:
+`provider`, `resources` and `data-sources` hold the examples of the
+[documentation](../docs/index.md), one for each object.
 
 ```bash
 export TURINGPI_USERNAME=root
-export TURINGPI_PASSWORD=turing
-export TURINGPI_ENDPOINT=https://turingpi.local  # optional
-```
+export TURINGPI_PASSWORD=...
+export TURINGPI_ENDPOINT=https://turingpi.local # optional
 
-## Examples
-
-| Directory | Description |
-|-----------|-------------|
-| [basic](./basic) | Simple power control for nodes |
-| [flash-firmware](./flash-firmware) | Flash firmware to nodes |
-| [full-provisioning](./full-provisioning) | Complete node management with boot verification |
-| [board-settings](./board-settings) | Hostname, NTP, and cooling on hive 2.59.0 |
-
-## Running Examples
-
-```bash
-cd examples/<example-name>
+cd examples/basic
 terraform init
-terraform plan
 terraform apply
 ```
 
-## Cleanup
-
-To power off nodes and clean up:
-
-```bash
-terraform destroy
-```
+`terraform destroy` switches off the nodes that `turingpi_power` manages.

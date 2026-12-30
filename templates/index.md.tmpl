@@ -1,0 +1,31 @@
+---
+page_title: "Turing Pi Provider"
+description: |-
+  Manages a Turing Pi 2 through its BMC.
+---
+
+# Turing Pi Provider
+
+Manages a Turing Pi 2 through its BMC: power, images, USB and console of the nodes, and the settings, network, access
+and firmware of the board.
+
+The board needs the firmware of the [excavador-turing fork](https://turingpi.xyz), 2.60.0 or later. Stock firmware is not
+supported. Terraform 1.5 or OpenTofu 1.6 or later. Coming from version 1? See the [migration guide](guides/migration.md).
+
+## Example
+
+{{ tffile "examples/provider/provider.tf" }}
+
+## Things to know
+
+- **Nodes are numbered 1 to 4**, as on the board.
+- **The provider logs in with a password** and keeps the session in memory only. When a restart of the board ends the
+  session, it logs in again.
+- **Some arguments are secrets, and Terraform keeps arguments in its state.** See [secrets and the state](guides/state.md).
+- **Actions** such as `turingpi_bmc_reboot` or `turingpi_flash` run when they are created, and again when a value in
+  `triggers` changes. The first apply after an import never runs one.
+- **A new board has a certificate that it made itself.** Give it one with `turingpi_tls_certificate` or
+  `turingpi_tls_acme`, add its CA to your system, or set `insecure = true` if you trust the network.
+- **Reads are repeated** when the board does not answer. Of the writes, only those that are safe to repeat are.
+
+{{ .SchemaMarkdown | trimspace }}

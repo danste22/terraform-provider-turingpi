@@ -2,7 +2,7 @@ terraform {
   required_providers {
     turingpi = {
       source  = "freed-dev-llc/turingpi"
-      version = "~> 2.0.0"
+      version = "~> 2.0"
     }
   }
 }
@@ -12,8 +12,8 @@ provider "turingpi" {}
 data "turingpi_health" "board" {}
 
 output "health" {
-  description = "Board health document from the BMC."
-  value       = data.turingpi_health.board.document
+  description = "Load, memory, flash storage and clock of the BMC."
+  value       = data.turingpi_health.board
 }
 
 resource "turingpi_hostname" "board" {

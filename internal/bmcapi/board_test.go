@@ -236,18 +236,20 @@ func TestWaitForRestart(t *testing.T) {
 	if err := Done(board.PostRebootWithResponse(t.Context(), PostRebootJSONRequestBody{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := board.WaitForRestart(t.Context(), 5*time.Second); err != nil || logins(mock) != 2 {
+	if err := board.WaitForRestart(t.Context()); err != nil || logins(mock) != 2 {
 		t.Fatalf("error %v after %d logins", err, logins(mock))
 	}
 
 	// A board that never went away is not ready, it has not restarted.
-	wantError(t, board.WaitForRestart(t.Context(), 50*time.Millisecond), "gave up after 50ms", "has not restarted yet")
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	wantError(t, board.WaitForRestart(ctx), "gave up after", "has not restarted yet")
 
 	mock.Lock()
 	mock.Password = "changed by somebody"
 	mock.Restart()
 	mock.Unlock()
-	if err := board.WaitForRestart(t.Context(), 5*time.Second); !errors.Is(err, ErrCredentials) {
+	if err := board.WaitForRestart(t.Context()); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("error = %v, want ErrCredentials at once", err)
 	}
 }

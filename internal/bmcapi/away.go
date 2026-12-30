@@ -12,10 +12,10 @@ import (
 )
 
 // WaitForRestart returns once the board has restarted and accepts a login. A
-// board that still honours the old session has not restarted yet.
-func (b *Board) WaitForRestart(ctx context.Context, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+// board that still honours the old session has not restarted yet. It gives up
+// when ctx ends.
+func (b *Board) WaitForRestart(ctx context.Context) error {
+	start := time.Now()
 	stale, transport := b.current()
 	old, err := b.over(roundTrip(func(r *http.Request) (*http.Response, error) {
 		return transport.RoundTrip(withToken(r, stale))
@@ -41,7 +41,7 @@ func (b *Board) WaitForRestart(ctx context.Context, timeout time.Duration) error
 			last = err
 		}
 		if pause(ctx, b.options.Poll) != nil {
-			return fmt.Errorf("gave up after %s: %w", timeout, last)
+			return fmt.Errorf("gave up after %s: %w", time.Since(start).Round(time.Second), last)
 		}
 	}
 }

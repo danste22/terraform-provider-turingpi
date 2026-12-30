@@ -238,8 +238,9 @@ func Value[T any, R interface {
 	return nil, fmt.Errorf("the BMC answered with status %d and no data", resp.StatusCode())
 }
 
-// fromText is Value for the operations that send JSON as text/plain.
-func fromText[T any, R answer](resp R, err error) (*T, error) {
+// Decode is Value for answers the generated client has no 200 type for: a 202, or
+// JSON that is sent as text/plain.
+func Decode[T any, R answer](resp R, err error) (*T, error) {
 	if err := Done(resp, err); err != nil {
 		return nil, err
 	}
@@ -269,6 +270,10 @@ func reason(body []byte) string {
 	}
 	return strings.TrimSpace(string(body))
 }
+
+// Settle gives the hardware a moment, for example between switching a node off
+// and writing to it.
+func (b *Board) Settle(ctx context.Context) error { return pause(ctx, 2*b.options.Poll) }
 
 func pause(ctx context.Context, d time.Duration) error {
 	select {

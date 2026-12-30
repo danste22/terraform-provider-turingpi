@@ -4,6 +4,7 @@
 package bmctest
 
 //go:generate go tool -modfile=../../tools/go.mod oapi-codegen -config config.yaml ../bmcapi/openapi.json
+//go:generate go run ../answers/generate ../answers/answers.gen.json
 
 import (
 	"bytes"
@@ -74,6 +75,9 @@ type Board struct {
 	Address string
 	// Lease is the address that dhcp gives.
 	Lease string
+	// Both lets the board answer everywhere again after a confirmed change, as
+	// if the endpoint were a name that follows it.
+	Both bool
 	// Uploaded is the last file that was uploaded.
 	Uploaded []byte
 
@@ -129,6 +133,55 @@ func (b *Board) Set(operation string, value any) {
 	b.Lock()
 	defer b.Unlock()
 	b.Settings[operation] = value
+}
+
+// Save returns the settings.
+func (b *Board) Save() []byte {
+	b.Lock()
+	defer b.Unlock()
+	raw, _ := json.Marshal(saved{b.Settings, b.Address})
+	return raw
+}
+
+// Load brings back what Save returned.
+func (b *Board) Load(raw []byte) {
+	b.Lock()
+	defer b.Unlock()
+	var s saved
+	if err := json.Unmarshal(raw, &s); err != nil {
+		b.t.Fatal(err)
+	}
+	b.Settings, b.Address = s.Settings, s.Address
+	b.Settings["postBackup"] = defaults()["postBackup"]
+	for name, value := range b.Settings {
+		b.Settings[name] = objects(value)
+	}
+}
+
+type saved struct {
+	Settings map[string]any
+	Address  string
+}
+
+// objects gives decoded JSON the types that changes work with.
+func objects(value any) any {
+	switch value := value.(type) {
+	case JSON:
+		for name, item := range value {
+			value[name] = objects(item)
+		}
+	case []any:
+		out := make([]JSON, len(value))
+		for i, item := range value {
+			object, is := objects(item).(JSON)
+			if !is {
+				return value
+			}
+			out[i] = object
+		}
+		return out
+	}
+	return value
 }
 
 func (b *Board) serve(w http.ResponseWriter, r *http.Request) {

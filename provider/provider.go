@@ -94,6 +94,8 @@ func Provider() *schema.Provider {
 			"turingpi_network_address":    resourceNetworkAddress(),
 			"turingpi_network_switch":     resourceNetworkSwitch(),
 			"turingpi_network_switch_qos": resourceNetworkSwitchQoS(),
+			"turingpi_otlp":               resourceOTLP(),
+			"turingpi_otlp_test":          resourceOTLPTest(),
 		},
 		DataSourcesMap: map[string]*schema.Resource{
 			"turingpi_info":                   dataSourceInfo(),
@@ -127,6 +129,7 @@ func Provider() *schema.Provider {
 			"turingpi_tls_certificate":        dataSourceTLSCertificate(),
 			"turingpi_tls_acme":               dataSourceTLSAcme(),
 			"turingpi_ssh_keys":               dataSourceSSHKeys(),
+			"turingpi_otlp":                   dataSourceOTLP(),
 		},
 		ConfigureContextFunc: configureProvider,
 	}

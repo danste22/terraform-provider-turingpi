@@ -131,3 +131,7 @@ func dataSourceTLSAcme() *schema.Resource {
 func dataSourceSSHKeys() *schema.Resource {
 	return jsonDataSource("The SSH keys root trusts.", "/api/bmc/access/ssh-keys", "turingpi-ssh-keys")
 }
+
+func dataSourceOTLP() *schema.Resource {
+	return jsonDataSource("OTLP log export settings without header values, and status.", "/api/bmc/otlp", "turingpi-otlp")
+}

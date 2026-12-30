@@ -29,7 +29,7 @@ func (p Problem) Error() string {
 	return fmt.Sprintf("BMC returned status %d", p.Status)
 }
 
-// BMCClient talks to bmcd hive 2.59.0 path-form /api/bmc.
+// BMCClient talks to bmcd hive path-form /api/bmc. OTLP needs 2.60.0.
 type BMCClient struct {
 	Endpoint string
 	Token    string

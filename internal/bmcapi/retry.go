@@ -11,7 +11,6 @@ import (
 const (
 	retryMaxAttempts = 3
 	retryBaseDelay   = 250 * time.Millisecond
-	retryMaxDelay    = 2 * time.Second
 )
 
 // retryTransport wraps an http.RoundTripper and retries requests that fail
@@ -50,9 +49,6 @@ func retryableRequest(req *http.Request) bool {
 }
 
 func newRetryTransport(base http.RoundTripper) http.RoundTripper {
-	if base == nil {
-		base = http.DefaultTransport
-	}
 	return &retryTransport{base: base}
 }
 
@@ -96,9 +92,6 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 
 		delay *= 2
-		if delay > retryMaxDelay {
-			delay = retryMaxDelay
-		}
 	}
 
 	return resp, err

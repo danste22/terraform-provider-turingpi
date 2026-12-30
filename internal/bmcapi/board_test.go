@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"sync"
@@ -312,8 +313,9 @@ func TestChangeAddressSaysWhyItFailed(t *testing.T) {
 		mock.Unlock()
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		_, err := board.ChangeAddress(ctx, ApplyAddressJSONRequestBody{Mode: ApplyAddressJSONBodyModeDhcp}, "")
-		wantError(t, err, "could not be confirmed at 127.0.0.1", "confirm_address")
+		window := 60
+		_, err := board.ChangeAddress(ctx, ApplyAddressJSONRequestBody{Mode: ApplyAddressJSONBodyModeDhcp, WindowS: &window}, "")
+		wantError(t, err, "could not be confirmed at 127.0.0.1 within 1m0s", "confirm_address")
 	})
 	t.Run("confirmation refused", func(t *testing.T) {
 		t.Parallel()
@@ -405,6 +407,63 @@ func TestABrokenUploadIsCancelled(t *testing.T) {
 	}
 }
 
+// A stream can be read once. If the session ends before the upload, the user has
+// to start again, and the board must not wait for the file.
+func TestAnUploadIsNotSentTwice(t *testing.T) {
+	t.Parallel()
+	mock, board := connect(t)
+	mock.Handle["startFlash"] = func(bmctest.Request) *bmctest.Answer {
+		mock.Restart()
+		return &bmctest.Answer{Status: http.StatusOK, Body: bmctest.JSON{"handle": 1}, Text: true}
+	}
+	err := board.Flash(t.Context(), StartFlashParams{}, &Upload{Name: "node.img", Size: 1000, Body: &slow{1000, io.EOF}}, nil)
+	wantError(t, err, "uploading node.img", "status 401")
+	if calls := fmt.Sprint(mock.Called()); calls != "[startFlash postUploadCancel]" {
+		t.Errorf("calls %s", calls)
+	}
+}
+
+func TestNothingIsUploadedWithoutAHandle(t *testing.T) {
+	t.Parallel()
+	mock, board := connect(t)
+	mock.Handle["startFlash"] = func(bmctest.Request) *bmctest.Answer {
+		return &bmctest.Answer{Status: http.StatusOK, Body: []byte("<html>"), Wrong: true}
+	}
+	err := board.Flash(t.Context(), StartFlashParams{}, &Upload{Name: "node.img", Size: 5, Body: strings.NewReader("image")}, nil)
+	wantError(t, err, "reading the BMC's answer")
+	if calls := fmt.Sprint(mock.Called()); calls != "[startFlash]" {
+		t.Errorf("calls %s", calls)
+	}
+}
+
+func TestABoardThatIsNotThere(t *testing.T) {
+	t.Parallel()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	_, err := Connect(t.Context(), Options{Endpoint: gone.URL, Username: "root", Password: "x"})
+	wantError(t, err, "logging in to the BMC at "+gone.URL, "refused")
+	if errors.Is(err, ErrCredentials) {
+		t.Error("a board that does not answer has not refused the password")
+	}
+}
+
+func TestSameAddress(t *testing.T) {
+	t.Parallel()
+	empty, router, other := "", "192.0.2.1", "192.0.2.2"
+	for name, test := range map[string]struct {
+		a, b AddressDocument
+		want bool
+	}{
+		"empty is absent": {AddressDocument{Gateway: &empty, Search: &empty, Dns: &[]string{}}, AddressDocument{}, true},
+		"another gateway": {AddressDocument{Gateway: &router}, AddressDocument{Gateway: &other}, false},
+		"no gateway":      {AddressDocument{Gateway: &router}, AddressDocument{Gateway: &empty}, false},
+	} {
+		if got := SameAddress(test.a, test.b); got != test.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
 func TestTransferOutcomes(t *testing.T) {
 	t.Parallel()
 	running := bmctest.JSON{"Transferring": bmctest.JSON{"size": 100, "bytes_written": 40}}
@@ -416,6 +475,8 @@ func TestTransferOutcomes(t *testing.T) {
 		"error":              {[]any{running, bmctest.JSON{"Error": "checksum mismatch"}}, "checksum mismatch"},
 		"restarted":          {[]any{running, "Ready"}, "may have restarted"},
 		"never ends":         {[]any{running}, "gave up waiting"},
+		"asked in vain once": {[]any{running, bmctest.Refuse(http.StatusInternalServerError, "busy"), bmctest.JSON{"Done": []int{1, 1}}}, ""},
+		"asked in vain":      {[]any{running, bmctest.Refuse(http.StatusInternalServerError, "busy")}, "busy"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -424,6 +485,9 @@ func TestTransferOutcomes(t *testing.T) {
 			mock.Handle["getTransferStatus"] = func(bmctest.Request) *bmctest.Answer {
 				status := test.statuses[min(next, len(test.statuses)-1)]
 				next++
+				if refusal, is := status.(*bmctest.Answer); is {
+					return refusal
+				}
 				return &bmctest.Answer{Status: http.StatusOK, Body: status, Text: true}
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)

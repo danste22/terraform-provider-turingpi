@@ -449,22 +449,17 @@ func (b *Board) stage(image JSON) {
 	}
 }
 
-// start answers the beginning of a transfer: with a handle when the client
-// uploads the file, with null when the board fetches it.
+// start answers the beginning of a transfer. The board waits for an upload if
+// its length was announced, and fetches the file itself if not.
 func (b *Board) start(r Request) *Answer {
 	b.announced = r.Params.Get("length")
 	if b.announced == "" {
 		b.Settings["getTransferStatus"] = JSON{"Done": []int{0, 0}}
-		return &Answer{Status: http.StatusOK, Body: null{}, Text: true}
+	} else {
+		b.Settings["getTransferStatus"] = JSON{"Transferring": JSON{"id": 1, "process_name": "flash", "size": 1, "cancelled": false, "bytes_written": 0}}
 	}
-	b.Settings["getTransferStatus"] = JSON{"Transferring": JSON{"id": 1, "process_name": "flash", "size": 1, "cancelled": false, "bytes_written": 0}}
 	return &Answer{Status: http.StatusOK, Body: JSON{"handle": 1}, Text: true}
 }
-
-// null is a body with the word null in it.
-type null struct{}
-
-func (null) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
 
 func certificate(text any) (*x509.Certificate, int) {
 	var first *x509.Certificate

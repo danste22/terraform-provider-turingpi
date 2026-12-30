@@ -43,12 +43,14 @@ type Request struct {
 	Header    http.Header
 }
 
-// Answer is what a board says. A nil Body sends no body.
+// Answer is what a board says. A nil Body sends no body, and bytes are sent as
+// they are.
 type Answer struct {
 	Status int
 	Body   any
 	Text   bool // send the JSON as text/plain, as bmcd does for transfers
 	HangUp bool // close the connection without an answer
+	Wrong  bool // the answer does not match the API description, on purpose
 }
 
 // Refuse is a refusal in the form most of bmcd uses.
@@ -311,7 +313,7 @@ func (b *Board) write(w http.ResponseWriter, input *openapi3filter.RequestValida
 	}
 	check := &openapi3filter.ResponseValidationInput{RequestValidationInput: input, Status: answer.Status, Header: header}
 	check.SetBodyBytes(raw)
-	if err := openapi3filter.ValidateResponse(context.Background(), check); err != nil && answer.Status/100 == 2 {
+	if err := openapi3filter.ValidateResponse(context.Background(), check); err != nil && answer.Status/100 == 2 && !answer.Wrong {
 		b.t.Errorf("the mock's own answer to %s does not match the API description: %v", input.Route.Operation.OperationID, err)
 	}
 	for name, values := range header {

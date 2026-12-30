@@ -168,7 +168,7 @@ actions:
             application/json:
               schema: {$ref: "#/components/schemas/LegacyRefusal"}
         Transfer:
-          description: A TransferHandle for an upload, or null, as JSON.
+          description: A TransferHandle, as JSON.
           content:
             text/plain:
               schema: {type: string}

@@ -82,8 +82,10 @@ func TestFlash(t *testing.T) {
 		step{Config: on1(board, block("flash", "node = 2\nfirmware_url = \"https://example.com/b.img\"")), ConfigPlanChecks: replaced},
 		// A longer time to wait is no reason to write the node again.
 		step{Config: on1(board, block("flash", "node = 2\nfirmware_url = \"https://example.com/b.img\"\ntimeouts {\n create = \"1h\"\n}"))},
+		// Another trigger is how a user asks for the same image again.
+		step{Config: on1(board, block("flash", "node = 2\nfirmware_url = \"https://example.com/b.img\"\ntriggers = { n = \"2\" }")), ConfigPlanChecks: replaced},
 	)
-	want := []string{"0 images/a.img true " + sum, "0 https://example.com/b.img  ", "1 https://example.com/b.img  "}
+	want := []string{"0 images/a.img true " + sum, "0 https://example.com/b.img  ", "1 https://example.com/b.img  ", "1 https://example.com/b.img  "}
 	if !slices.Equal(started, want) {
 		t.Errorf("flashed %q, want %q", started, want)
 	}
@@ -144,6 +146,8 @@ func TestPassword(t *testing.T) {
 		// configuration still has.
 		step{Config: on1(board, change, after), ExpectError: says("rejected the credentials")},
 		step{Config: strings.Replace(on1(board, change, after), bmctest.Password, fresh, 1), Check: did(board, "setPassword", "postHostname")},
+		// The configuration catches up. That is not another change.
+		step{Config: strings.ReplaceAll(on1(board, change, after), bmctest.Password, fresh), Check: did(board)},
 	)
 }
 
@@ -214,6 +218,7 @@ func TestValidation(t *testing.T) {
 		"manual without a speed": {"cooling", `device = "system fan"`, "speed is missing"},
 		"auto with a speed":      {"cooling", "device = \"system fan\"\nmode = \"auto\"\nspeed = 1", "speed without a use"},
 		"config field":           {"config", `config = jsonencode({ hostnme = "a" })`, "unknown field"},
+		"two JSON objects":       {"config", `config = "{} {}"`, "something after the JSON object"},
 		"switch config":          {"network_switch", `config = "[]"`, "Not the expected JSON"},
 		"static, no address":     {"network_address", `mode = "static"`, "needs address and prefix"},
 		"dhcp with an address":   {"network_address", "mode = \"dhcp\"\naddress = \"192.0.2.1\"", "confirm_address"},
@@ -264,6 +269,24 @@ func TestAnUnknownPasswordCanBePlanned(t *testing.T) {
 	config := "resource \"terraform_data\" \"password\" {\n input = \"" + bmctest.Password + "\"\n}\n" +
 		strings.Replace(on1(board, block("hostname", `name = "a"`)), `"`+bmctest.Password+`"`, "terraform_data.password.output", 1)
 	run(t, step{Config: config, Check: has("turingpi_hostname.it", "name", "a")})
+}
+
+// The same goes for arguments that are checked before the board is asked.
+func TestUnknownArgumentsCanBePlanned(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct{ argument, value string }{
+		"ssh_keys":  {"keys = [%s]", publicKeyLine(t, "me")},
+		"config":    {"config = %s", `{"hostname":"a"}`},
+		"client_ca": {"pem = %s", selfSigned(t, "ca")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			board := bmctest.New(t)
+			from := fmt.Sprintf("resource \"terraform_data\" \"from\" {\n input = %q\n}", test.value)
+			run(t, step{Config: on1(board, from, block(name, fmt.Sprintf(test.argument, "terraform_data.from.output"))),
+				Check: did(board, lives(t)[name].creates...)})
+		})
+	}
 }
 
 func TestCovers(t *testing.T) {

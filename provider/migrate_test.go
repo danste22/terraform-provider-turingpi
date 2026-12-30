@@ -55,6 +55,18 @@ resource "turingpi_bmc_reboot" "it" {
 // runs the built provider, because the test framework has no for_each.
 func TestMigrationFromVersion1(t *testing.T) {
 	t.Parallel()
+	for _, cli := range []string{"terraform", "tofu"} {
+		t.Run(cli, func(t *testing.T) {
+			t.Parallel()
+			if _, err := exec.LookPath(cli); err != nil {
+				t.Skip(err)
+			}
+			migrate(t, cli)
+		})
+	}
+}
+
+func migrate(t *testing.T, cli string) {
 	script, err := filepath.Abs("../scripts/migrate-v2.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +104,7 @@ func TestMigrationFromVersion1(t *testing.T) {
 	write(fmt.Sprintf("provider_installation {\n dev_overrides {\n \"freed-dev-llc/turingpi\" = %q\n }\n direct {}\n}", bin), bin, "terraformrc")
 	write(string(sample), dir, "terraform.tfstate")
 
-	printed := execute("sh", script)
+	printed := execute("sh", script, "--cli", cli)
 	if files, _ := os.ReadDir(dir); len(files) != 1 {
 		t.Errorf("without --apply there are files: %v", files)
 	}
@@ -108,8 +120,8 @@ func TestMigrationFromVersion1(t *testing.T) {
 		}
 	}
 
-	execute("sh", script, "--apply")
-	if left := execute("terraform", "state", "list"); strings.Contains(strings.ReplaceAll(left, "data.turingpi_about.it", ""), "turingpi_") || !strings.Contains(left, "terraform_data.other") {
+	execute("sh", script, "--cli", cli, "--apply")
+	if left := execute(cli, "state", "list"); strings.Contains(strings.ReplaceAll(left, "data.turingpi_about.it", ""), "turingpi_") || !strings.Contains(left, "terraform_data.other") {
 		t.Errorf("left in the state:\n%s", left)
 	}
 	copies, _ := filepath.Glob(filepath.Join(dir, "turingpi-v1-*.tfstate"))
@@ -128,12 +140,12 @@ func TestMigrationFromVersion1(t *testing.T) {
 	source := "terraform {\n required_providers {\n turingpi = { source = \"freed-dev-llc/turingpi\" }\n }\n}\n"
 	write(source+"resource \"turingpi_power\" \"it\" {\n node = 4\n state = \"off\"\n}", dir, "rack", "main.tf")
 	write(source+on1(board, version2), dir, "main.tf")
-	execute("terraform", "get")
-	if out := execute("terraform", "apply", "-auto-approve", "-input=false", "-no-color"); !strings.Contains(out, "Resources: 9 imported, 0 added,") || !strings.Contains(out, " 0 destroyed") {
+	execute(cli, "get")
+	if out := execute(cli, "apply", "-auto-approve", "-input=false", "-no-color"); !strings.Contains(out, "Resources: 9 imported, 0 added,") || !strings.Contains(out, " 0 destroyed") {
 		t.Errorf("the first apply does more than import:\n%s", out)
 	}
 	if calls := board.Called(); !slices.Equal(calls, nil) {
 		t.Errorf("the board was asked for %v", calls)
 	}
-	execute("terraform", "plan", "-detailed-exitcode", "-input=false") // fails if there is a change
+	execute(cli, "plan", "-detailed-exitcode", "-input=false") // fails if there is a change
 }

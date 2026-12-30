@@ -20,11 +20,15 @@ fi
 docker volume create "$MOD_VOL" >/dev/null
 docker volume create "$BUILD_VOL" >/dev/null
 
+# A variable that is not set is not passed on. See "Tests on a board" in
+# CONTRIBUTING.md.
 exec docker run --rm \
 	-v "$ROOT:/src" \
 	-v "$MOD_VOL:/go/pkg/mod" \
 	-v "$BUILD_VOL:/root/.cache/go-build" \
 	-w /src \
 	-e GOTOOLCHAIN=local \
+	-e TF_ACC -e TURINGPI_USERNAME -e TURINGPI_PASSWORD -e TURINGPI_ENDPOINT -e TURINGPI_INSECURE \
+	-e TURINGPI_ACC_REBOOT -e TURINGPI_ACC_FAN -e TURINGPI_ACC_SSH_KEYS -e TURINGPI_ACC_TPU -e TURINGPI_ACC_ADDRESS \
 	"$IMAGE" \
 	"$@"

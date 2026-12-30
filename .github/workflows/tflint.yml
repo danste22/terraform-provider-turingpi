@@ -36,16 +36,14 @@ jobs:
       - name: Init TFLint
         run: tflint --init
 
-      - name: Validate Terraform syntax
+      - name: Check the format
         run: |
-          for dir in examples/*/; do
-            echo "==> Validating $dir"
-            terraform -chdir="$dir" fmt -check -diff
-          done
+          terraform fmt -check -diff -recursive examples
 
       - name: Run TFLint
         run: |
-          for dir in examples/*/; do
+          for main in examples/*/main.tf; do
+            dir=$(dirname "$main")
             echo "==> Linting $dir"
             tflint --chdir="$dir" --config="$(pwd)/.tflint.hcl" --format=compact
           done

@@ -16,15 +16,7 @@ repos:
       - id: check-merge-conflict
       - id: detect-private-key
 
-  # Go formatting and linting
-  - repo: https://github.com/dnephin/pre-commit-golang
-    rev: v0.5.1
-    hooks:
-      - id: go-fmt
-      - id: go-vet
-      - id: go-mod-tidy
-
-  # golangci-lint (comprehensive Go linting)
+  # Go: format, vet, lint and security
   - repo: https://github.com/golangci/golangci-lint
     rev: v2.16.0
     hooks:
@@ -42,17 +34,6 @@ repos:
         files: ^examples/
         args:
           - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
-      - id: terraform_docs
-        files: ^examples/
-        args:
-          - --args=--config=.terraform-docs.yml
-
-  # Security scanning (disabled - too many false positives from test/doc passwords)
-  # - repo: https://github.com/Yelp/detect-secrets
-  #   rev: v1.5.0
-  #   hooks:
-  #     - id: detect-secrets
-  #       exclude: (go\.sum|\.secrets\.baseline)$
 
   # Commit message format
   - repo: https://github.com/compilerla/conventional-pre-commit
@@ -66,4 +47,4 @@ repos:
 ci:
   autofix_commit_msg: 'style: auto-fix pre-commit hooks'
   autoupdate_commit_msg: 'chore: update pre-commit hooks'
-  skip: [go-vet, golangci-lint, terraform_validate, terraform_tflint]
+  skip: [golangci-lint, terraform_fmt, terraform_tflint]

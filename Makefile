@@ -1,9 +1,7 @@
-.PHONY: build generate test lint clean install fmt vet release release-prep docker-check docker-run
+.PHONY: default build generate test test-race test-cover lint fmt vet docker-check docker-run clean install uninstall tidy deps all release
 
 BINARY_NAME=terraform-provider-turingpi
-VERSION?=1.0.0
-# Extract current version from README (more reliable than git tags)
-CURRENT_VERSION=$(shell sed -n 's/.*version = "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' README.md | head -1)
+VERSION?=2.0.0
 DOCKER_RUN=./scripts/docker-run.sh
 GOOS?=linux
 GOARCH?=amd64
@@ -15,7 +13,8 @@ default: build
 build:
 	$(DOCKER_RUN) go build -o $(BINARY_NAME)
 
-# The BMC client, from internal/bmcapi/openapi.json and overlay.yaml.
+# The BMC client, from internal/bmcapi/openapi.json and overlay.yaml, and docs/,
+# from the schemas, templates/ and examples/.
 generate:
 	$(DOCKER_RUN) go generate ./...
 
@@ -26,7 +25,7 @@ test-race:
 	$(DOCKER_RUN) go test -v -race ./...
 
 test-cover:
-	$(DOCKER_RUN) go test -v -race -coverprofile=coverage.out ./...
+	$(DOCKER_RUN) sh -c 'go test -race -coverpkg=./internal/bmcapi,./internal/answers,./provider -coverprofile=/tmp/all.out ./... && grep -v "\.gen\.go:" /tmp/all.out > coverage.out'
 	$(DOCKER_RUN) go tool cover -html=coverage.out -o coverage.html
 
 lint:
@@ -63,34 +62,12 @@ deps:
 
 all: fmt vet lint test build
 
-# Release preparation - updates version in all docs/examples
-# Usage: make release-prep VERSION=1.0.9
-release-prep:
-	@if [ "$(VERSION)" = "1.0.0" ]; then \
-		echo "ERROR: Please specify VERSION, e.g., make release-prep VERSION=1.0.9"; \
-		exit 1; \
-	fi
-	@echo "Updating version references from $(CURRENT_VERSION) to $(VERSION)..."
-	@# Update README.md
-	@sed -i 's/version = "$(CURRENT_VERSION)"/version = "$(VERSION)"/g' README.md
-	@# Update docs
-	@find docs -name "*.md" -exec sed -i 's/version = "$(CURRENT_VERSION)"/version = "$(VERSION)"/g' {} \;
-	@# Update examples
-	@find examples -name "*.tf" -exec sed -i 's/version = "$(CURRENT_VERSION)"/version = "$(VERSION)"/g' {} \;
-	@echo "Version references updated to $(VERSION)"
-
-# Full release - updates docs, commits, tags, and pushes
-# Usage: make release VERSION=1.0.9
-release: release-prep test
-	@echo "Committing version updates..."
-	@git add README.md docs/ examples/
-	@git commit -S -m "Update documentation to v$(VERSION)" || true
-	@echo "Creating signed tag v$(VERSION)..."
-	@git tag -s -a v$(VERSION) -m "v$(VERSION)"
-	@echo "Pushing to origin..."
-	@git push origin main
-	@git push origin v$(VERSION)
-	@echo ""
-	@echo "✓ Release v$(VERSION) complete!"
-	@echo "  - GitHub Actions will build and publish the release"
-	@echo "  - Don't forget to update CHANGELOG.md after the release"
+# Tags the commit that is checked out. GitHub Actions checks, builds and
+# publishes it. CHANGELOG.md must have a section for the version.
+# Usage: make release VERSION=2.0.1
+release:
+	@test "$(origin VERSION)" = "command line" || { echo "Say which version: make release VERSION=2.0.1"; exit 1; }
+	@grep -qF '## [$(VERSION)]' CHANGELOG.md || { echo "CHANGELOG.md has no section [$(VERSION)]."; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "There are changes that are not committed."; exit 1; }
+	git tag -s -a v$(VERSION) -m "v$(VERSION)"
+	git push origin v$(VERSION)

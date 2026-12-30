@@ -19,15 +19,13 @@
 ## Testing
 
 <!-- How were these changes tested? -->
-- [ ] `go test ./...` passes
-- [ ] `go build ./...` succeeds
+- [ ] `./scripts/docker-check.sh` passes
 - [ ] Manual testing with Terraform
 - [ ] Tested against actual Turing Pi hardware (if applicable)
 
 ## Checklist
 
 - [ ] My code follows the project's coding style
-- [ ] I have run `golangci-lint run` and addressed any issues
 - [ ] I have added/updated tests for my changes
 - [ ] I have updated documentation as needed
 - [ ] My commits are signed (`git commit -S`)
@@ -36,9 +34,8 @@
 ## Terraform Provider Checklist (if applicable)
 
 - [ ] Resource/data source schema is properly defined
-- [ ] CRUD operations are implemented correctly
-- [ ] Error handling follows Terraform provider conventions
-- [ ] Acceptance tests added for new resources/data sources
+- [ ] The resource is in the table of `provider/lifecycle_test.go`
+- [ ] `make generate` was run and its result is committed
 
 ## Related Issues
 

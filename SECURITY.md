@@ -4,7 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.x.x   | :white_check_mark: |
+| 2.x.x   | :white_check_mark: |
+| 1.x.x   | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -52,6 +53,7 @@ All releases are signed with GPG to ensure authenticity and integrity. The Terra
 This provider handles sensitive data:
 
 - **Credentials**: BMC username and password are used for authentication
+- **State**: secret arguments are in the Terraform state in plain text. See [secrets and the state](docs/guides/state.md)
 - **Network Access**: Communicates with Turing Pi BMC over HTTPS
 - **Firmware Files**: Handles firmware images for flashing
 
@@ -63,13 +65,11 @@ This provider handles sensitive data:
    export TURINGPI_PASSWORD="your-password"
    ```
 
-2. **Never commit** `terraform.tfstate` files containing credentials to version control
-   - Add `*.tfstate` and `*.tfstate.backup` to `.gitignore`
-   - Use remote state backends with encryption (S3, GCS, Terraform Cloud)
+2. **Protect the state**: never commit `*.tfstate*`, and use a backend or OpenTofu's state encryption
 
 3. **Use HTTPS** endpoints (the default) for BMC communication
 
-4. **Verify firmware images** before flashing to nodes
+4. **Verify firmware images**: set `sha256` on `turingpi_flash` and `turingpi_bmc_firmware`
 
 5. **Enable TLS verification** (default) - only use `insecure = true` in development environments
 
@@ -79,6 +79,7 @@ This repository implements security best practices:
 
 - **Pinned Actions**: All GitHub Actions are pinned to SHA commits
 - **Dependabot**: Automated security updates for Go modules and Actions
+- **Scans**: govulncheck, gosec (in golangci-lint) and Trivy fail the build
 - **Signed Releases**: All releases are GPG-signed
 - **Branch Protection**: Main branch requires review and passing CI
 

@@ -17,11 +17,15 @@ Compile, test, lint, and scan inside Docker. Do not install the Go or Terraform 
 ./scripts/docker-check.sh
 
 # Or one command at a time
+make generate # after a change of a schema, template, example, openapi.json or overlay.yaml
+make test
+make lint
 ./scripts/docker-run.sh go mod tidy
-./scripts/docker-run.sh go build -o terraform-provider-turingpi
-./scripts/docker-run.sh go test -v ./...
-./scripts/docker-run.sh go test -v -race ./...
 ```
+
+Set `TURINGPI_CHECK_REBUILD=1` once after a change of `docker/check.Dockerfile`.
+
+[How the provider is built](docs/ARCHITECTURE.md) explains the parts.
 
 ## Pre-commit Hooks
 
@@ -45,10 +49,9 @@ pre-commit run --all-files
 
 ### What the hooks check
 
-- **Go**: formatting (gofmt), vetting, module tidiness, golangci-lint
-- **Terraform**: formatting, validation, TFLint, terraform-docs
-- **General**: trailing whitespace, YAML/JSON validity, large files, merge conflicts
-- **Security**: detect-secrets for accidental credential commits
+- **Go**: golangci-lint, which also formats, vets and looks for security problems
+- **Terraform**: formatting, TFLint
+- **General**: trailing whitespace, YAML/JSON validity, large files, merge conflicts, private keys
 - **Commits**: conventional commit message format
 
 ## Making Changes
@@ -56,12 +59,20 @@ pre-commit run --all-files
 1. Write clear, concise commit messages
 2. Add tests for new functionality
 3. Ensure all tests pass before submitting
-4. Update documentation if needed
+4. Do not edit `docs/resources`, `docs/data-sources`, `docs/guides` or `docs/index.md`. Change the schema, `templates/` or
+   `examples/`, and run `make generate`
+
+### A new resource
+
+1. Write a `definition` (or an `action`) in `provider/resources_*.go` and add it to `Resources` in `provider/provider.go`
+2. Add it to the table in `provider/lifecycle_test.go`. That tests create, drift, update, import and destroy
+3. Add `examples/resources/turingpi_<name>/resource.tf` and `import.sh`
+4. Run `make generate`
 
 ## Code Style
 
-- Follow standard Go conventions (`gofmt`, `golint`)
-- Run `golangci-lint run` before submitting
+- Follow standard Go conventions
+- Run `make lint` before submitting
 - Keep functions focused and well-documented
 
 ## Pull Request Process
@@ -73,35 +84,15 @@ pre-commit run --all-files
 
 ## Release Process (Maintainers)
 
-Releases are automated via Makefile targets. All releases are GPG-signed and published to the [Terraform Registry](https://registry.terraform.io/providers/freed-dev-llc/turingpi).
+Releases are GPG-signed and published to the [Terraform Registry](https://registry.terraform.io/providers/freed-dev-llc/turingpi).
 
-### Creating a Release
+1. In a pull request, rename `[Unreleased]` in `CHANGELOG.md` to the version and its date
+2. On the merged commit, run `make release VERSION=2.0.1`. It creates a signed tag and pushes it
+3. GitHub Actions runs all checks, and builds and publishes only if they pass
+4. Verify the release on [GitHub Releases](https://github.com/freed-dev-llc/terraform-provider-turingpi/releases) and the
+   Terraform Registry
 
-```bash
-# Full release: updates docs, runs tests, commits, tags, and pushes
-make release VERSION=1.5.1
-```
-
-This command will:
-1. Update version references in `README.md`, `docs/`, and `examples/`
-2. Run the full test suite
-3. Commit the version updates (GPG-signed)
-4. Create a signed tag `v1.5.1`
-5. Push to origin (triggers GitHub Actions release workflow)
-
-### Partial Release Prep
-
-```bash
-# Just update version numbers (no commit/tag)
-make release-prep VERSION=1.5.1
-```
-
-### Post-Release
-
-After the release workflow completes:
-1. Verify the release on [GitHub Releases](https://github.com/freed-dev-llc/terraform-provider-turingpi/releases)
-2. Confirm it appears on [Terraform Registry](https://registry.terraform.io/providers/freed-dev-llc/turingpi)
-3. Update `CHANGELOG.md` with release notes
+The examples say `~> 2.0`, so only a new major version changes them.
 
 ### Requirements
 
@@ -109,24 +100,31 @@ After the release workflow completes:
 - GPG key registered on GitHub for verified badges
 - Push access to the repository
 
-## Testing Against Real Hardware
+## Tests on a board
 
-If you have access to a Turing Pi 2.5:
+The normal tests need no board. These do, and you say which ones may change it:
 
-1. Set environment variables:
-   ```bash
-   export TURINGPI_USERNAME=root
-   export TURINGPI_PASSWORD=turing
-   export TURINGPI_ENDPOINT=https://your-turingpi-ip
-   ```
+```bash
+export TF_ACC=1 TURINGPI_USERNAME=root TURINGPI_PASSWORD=... TURINGPI_ENDPOINT=https://turingpi.local
+./scripts/docker-run.sh go test ./provider -run TestAcc -v -timeout 60m
+```
 
-2. Create a test Terraform configuration
-3. Run `terraform plan` and `terraform apply`
+| Test | Runs if this is set | What it does |
+|------|------|------|
+| `TestAccRead` | always | Reads every data source except the console. Changes nothing. |
+| `TestAccReboot` | `TURINGPI_ACC_REBOOT=1` | Restarts the BMC, then reads from it |
+| `TestAccCooling` | `TURINGPI_ACC_FAN="system fan"` | Holds the fan at step 1, then leaves it to the governor |
+| `TestAccSSHKeys` | `TURINGPI_ACC_SSH_KEYS=<file>` | **Removes every key that is not in the file**, and at the end those in the file |
+| `TestAccFirmwareUpload` | `TURINGPI_ACC_TPU=<file>` | Uploads firmware, which the next restart starts |
+| `TestAccNetworkAddress` | `TURINGPI_ACC_ADDRESS='mode = "static" ...'` | Changes the address and keeps it. The endpoint must be a name that follows the board. |
+
+The tests run in Docker, so a file must be inside the repository, with an absolute name that starts with `/src/`. A
+name such as `turingpi.local` may not resolve there; use one that your DNS server knows, or an address.
 
 ## Reporting Issues
 
 - Use the issue templates provided
-- Include Terraform version, provider version, and Go version
+- Include the versions of Terraform, the provider and the firmware
 - Provide minimal reproduction steps
 
 ## Branch Protection (Maintainers)
@@ -137,8 +135,9 @@ The `main` branch has protection rules configured in GitHub. Recommended setting
 
 Enable "Require status checks to pass before merging" with these checks:
 - `build` (Go build and test)
-- `lint` (golangci-lint)
-- `gosec` (security scanning)
+- `lint` (golangci-lint with gosec, govulncheck)
+- `cli-smoketest` (Terraform and OpenTofu)
+- `trivy` (dependencies)
 - `tflint` (Terraform example validation)
 
 ### Additional Protections

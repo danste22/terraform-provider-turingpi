@@ -7,48 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Version 2 needs a board with the firmware of the excavador-turing fork, 2.60.0 or later, and does not read the state of
+version 1. See the [migration guide](docs/guides/migration.md).
+
 ### Changed
 
-- Compile, test, lint, and scan run in the Docker check image (`docker/check.Dockerfile`, `scripts/docker-run.sh`). The host is for editing, git, and Docker only.
-- Go 1.27.5, Terraform 1.17.3, OpenTofu 1.13.13, and the lint/scan tools used by CI are current.
-- The HTTP client lives on `ProviderConfig`. Authenticate reports a `json.Marshal` failure. BMC progress uses the Terraform logger instead of `fmt.Printf`.
-- Durable resources that lacked import now have it (`turingpi_node`, `turingpi_usb_boot`, `turingpi_bmc_firmware`). `turingpi_node` is deprecated in favour of composing `turingpi_power` and `turingpi_flash`.
-- **v2.0.0** talks only to bmcd hive 2.59.0 path-form `/api/bmc`. Success is bare JSON or `204`. Refusals are `application/problem+json`. Login failure is 401.
-- Existing BMC resources and data sources use the path-form successors. Flash, local firmware upload, flash progress, and UART stay on the hive operations that have no path form, using POST where hive requires it.
-- `turingpi_flash` can write a node image from the SD card (`firmware_sdcard`).
-- README provider pin is `~> 2.0.0`.
-
-### Fixed
-
-- `turingpi_ssh_keys` deleted every key on each write and then added yours again. Keys are now compared by fingerprint, added before others are removed, and destroy removes only the listed keys.
-- `turingpi_bmc_firmware` uploads were refused because the file name was not sent.
-- Reboot and reload with `wait_for_ready` timed out on a healthy board, and later resources in the run failed with 401. The provider logs in again when the board ended the session. `turingpi_storage_repair` waits for the board too.
-- `turingpi_network_address` could not change the IP address. The change is now confirmed at the new address. New argument `confirm_address` for `dhcp`.
-- Changes made outside Terraform are now shown for `power`, `hostname`, `usb`, `usb_node1`, `config`, `firmware`, `firmware_sources`, `network_address`, `network_switch`, `tls_certificate`, `tls_acme`, `client_ca`, `cooling` and `ssh_keys`. Import reads these arguments where the board reports them.
-- `turingpi_cooling` with `mode = "auto"` showed a change on every plan.
-- `turingpi_otlp` left a removed endpoint, CA certificate or header on the board, also after destroy. `turingpi_tls_acme` did the same with the EAB key.
-- `turingpi_config` reported success when the board could not apply a field.
-- Another `node` on `power`, `usb_boot`, `node_to_msd` and `clear_usb_boot` replaces the resource, so the old node is cleaned up.
-- The first apply after importing `turingpi_bmc_firmware` no longer starts an upgrade.
-- A refusal in the board's older response form is shown as text, not as JSON.
-- `insecure = true` keeps Go's proxy and connection timeout defaults. Two provider configurations in one process no longer share an HTTP client.
+- **Breaking:** the provider needs firmware 2.60.0 or later. Stock and upstream firmware are not supported.
+- **Breaking:** the state of version 1 is not read. `scripts/migrate-v2.sh` moves it: it copies the state, writes `import` blocks and takes the resources out. Without `--apply` it only prints.
+- **Breaking:** resource IDs are `1` to `4` for what belongs to a node, the name of the fan for `turingpi_cooling`, and the name of the resource for the rest.
+- **Breaking:** `ready_timeout` and `timeout` are now a `timeouts` block. `last_reboot`, `last_reload`, `last_reset`, `last_upgrade`, `last_sent`, `last_cleared` and `last_triggered` are now `last_run`. `current_mode`, `current_node` and `current_route` of `turingpi_usb` are gone; `mode`, `node` and `route` show what the board has.
+- **Breaking:** another `node` on `power`, `usb_boot`, `node_to_msd` and `clear_usb_boot` replaces the resource, so the old node is cleaned up.
+- The provider uses terraform-plugin-framework (protocol 6) instead of terraform-plugin-sdk v2.
+- The client is generated from the API description of bmcd, instead of written by hand.
+- `turingpi_bmc_firmware` only prepares the firmware. The board starts it with the next restart.
+- `used_bytes` in `turingpi_info` is computed from the size and the free space.
+- The documentation is generated from the schemas.
 
 ### Added
 
-- Data sources: `health`, `nodes`, `storage`, `access`, `config`, `hostname`, `thermal`, `network`, `sdcard_files`, firmware catalogue, network address/switch/QoS, `ntp`, `cooling`, TLS, SSH keys, `otlp`.
 - Resources: `hostname`, `config`, `ntp`, `cooling`, `password`, `ssh_keys`, `client_ca`, `tls_certificate`, `tls_acme`, `backup`, `storage_repair`, `sdcard_format`, `usb_node1`, `firmware`, `firmware_sources`, `network_address`, `network_switch`, `network_switch_qos`, `otlp`, `otlp_test`.
+- Data sources: `access`, `config`, `cooling`, `firmware_available`, `firmware_check`, `firmware_slots`, `firmware_sources`, `health`, `hostname`, `network`, `network_address`, `network_address_limits`, `network_switch`, `network_switch_macs`, `network_switch_metrics`, `network_switch_presets`, `network_switch_qos`, `nodes`, `ntp`, `otlp`, `sdcard_files`, `ssh_keys`, `storage`, `thermal`, `tls_acme`, `tls_certificate`. They have typed attributes.
+- Every resource can be imported, except `turingpi_password`. The first apply after an import never starts an action.
+- Changes made on the board show up in the plan.
+- `turingpi_flash` can write an image from the SD card (`firmware_sdcard`). `turingpi_flash` and `turingpi_bmc_firmware` take a `sha256`. An image over `http` without one gives a warning.
+- Mistakes that the provider can know are reported by `terraform validate`.
+- A guide about [secrets and the state](docs/guides/state.md).
+- `-debug` runs the provider for a debugger.
+
+### Fixed
+
+- A reboot or reload that is waited for no longer times out on a healthy board, and resources after it work. The provider logs in again when the board ended the session.
+- `turingpi_bmc_firmware` uploads were refused by the board, because the name of the file was missing.
+- `turingpi_flash` and the BMC firmware upload stop when Terraform is interrupted, and the upload no longer needs memory for the whole file.
+- A refusal of the board is shown as text.
+- `insecure = true` keeps Go's proxy and connection timeout defaults.
+- URLs of images are not logged. They may hold a password.
 
 ### Removed
 
-- `turingpi_k3s_cluster`, `turingpi_talos_cluster`, and the Helm, SSH, and Kubernetes dependencies they used.
-- Legacy `?opt=&type=` calls that have a path-form successor.
-- Stock and upstream firmware support.
-- Unused test wrappers in `provider/compat.go`, unused `logout` and `GetRaw` helpers, the Talos image workflow, unused cluster button assets, and the historical cluster design in `docs/FUTURE_MODULES.md`.
+- `turingpi_node`. Use `turingpi_power` and `turingpi_flash`. Its boot check is gone; the `turingpi_uart` data source shows the console.
+- `turingpi_k3s_cluster` and `turingpi_talos_cluster`, with the Helm, SSH and Kubernetes modules. See [terraform-turingpi-modules](https://github.com/freed-dev-llc/terraform-turingpi-modules).
 
 ### Dependencies
 
-- Stage 1 bumped Go modules, GitHub Actions, and pre-commit pins, including `terraform-plugin-sdk/v2` v2.41.1.
-- v2 drops Helm, `k8s.io/client-go`, `golang.org/x/crypto`, and `gopkg.in/yaml.v3`.
+- terraform-plugin-framework 1.19.0 with validators and timeouts replaces terraform-plugin-sdk 2.41.1. Helm, `k8s.io/client-go`, `golang.org/x/crypto` and `gopkg.in/yaml.v3` are gone.
+- Go 1.27.5. Checked with Terraform 1.17.3 and OpenTofu 1.13.14.
+- CI runs govulncheck, and all checks before a release. The separate gosec job, terraform-docs and pre-commit-golang are gone.
 
 ## [1.7.2] - 2026-08-07
 

@@ -1,52 +1,32 @@
 name: Documentation
 
+# docs/ is generated from the schemas, templates/ and examples/. The Go workflow
+# checks that it is current; this checks what the registry expects of it.
+
 on:
   push:
     branches: ["main"]
-    paths:
-      - 'examples/**/*.tf'
-      - 'docs/**'
-      - '.github/workflows/docs.yml'
   pull_request:
     branches: ["main"]
-    paths:
-      - 'examples/**/*.tf'
-      - 'docs/**'
-      - '.github/workflows/docs.yml'
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  terraform-docs:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: "go.mod"
 
-      - name: Install terraform-docs
-        # The Docker action failed on the earlier containerized self-hosted runner because
-        # workspace bind-mounts did not resolve in the host docker daemon; installing the
-        # binary works on any runner.
-        run: go install github.com/terraform-docs/terraform-docs@v0.25.1
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
 
-      - name: Generate docs for examples
-        run: |
-          for dir in examples/basic examples/flash-firmware examples/full-provisioning examples/board-settings; do
-            terraform-docs --output-file README.md --output-mode inject "$dir"
-          done
-
-      - name: Check for uncommitted changes
-        run: |
-          if [[ -n $(git status --porcelain) ]]; then
-            echo "::error::terraform-docs would update documentation. Run 'terraform-docs .' in each example directory and commit the changes."
-            git diff
-            exit 1
-          fi
+      - name: Validate the documentation
+        run: go tool -modfile=tools/go.mod tfplugindocs validate --provider-name turingpi
